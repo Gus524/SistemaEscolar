@@ -1,3 +1,5 @@
+DROP TRIGGER IF EXISTS change_estado_inscripcion;
+
 DELIMITER //
 
 CREATE TRIGGER change_estado_inscripcion

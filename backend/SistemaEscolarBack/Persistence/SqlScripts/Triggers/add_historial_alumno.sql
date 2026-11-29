@@ -1,3 +1,5 @@
+DROP TRIGGER IF EXISTS add_historial_alumno;
+
 DELIMITER //
 
 CREATE TRIGGER add_historial_alumno

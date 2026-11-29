@@ -1,3 +1,5 @@
+DROP PROCEDURE IF EXISTS InsertTrayectoriaAlumno;
+
 DELIMITER //
 
 CREATE PROCEDURE InsertTrayectoriaAlumno(

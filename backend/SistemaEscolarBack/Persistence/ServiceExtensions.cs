@@ -15,7 +15,7 @@ public static class ServiceExtensions
     {
         services.AddDbContext<ApplicationDbContext>(options => options.UseMySql(
             configuration.GetConnectionString("DefaultConnection"),
-            serverVersion: ServerVersion.AutoDetect(configuration.GetConnectionString("DefaultConnection")),
+            serverVersion: new MySqlServerVersion(new Version(8, 0, 0)),
             b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName))
         );
 

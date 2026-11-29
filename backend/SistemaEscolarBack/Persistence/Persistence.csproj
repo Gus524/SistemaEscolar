@@ -68,8 +68,28 @@
       <EmbeddedResource Include="SqlScripts\Views\GetMateriasReinscripcion.sql" />
       <None Remove="SqlScripts\Triggers\actualizar_trayectoria.sql" />
       <EmbeddedResource Include="SqlScripts\Triggers\actualizar_trayectoria.sql" />
+      <None Remove="SqlScripts\Triggers\add_historial_alumno.sql" />
+      <EmbeddedResource Include="SqlScripts\Triggers\add_historial_alumno.sql" />
+      <None Remove="SqlScripts\Triggers\change_cupo_grupo_horario.sql" />
+      <EmbeddedResource Include="SqlScripts\Triggers\change_cupo_grupo_horario.sql" />
+      <None Remove="SqlScripts\Triggers\change_estado_inscripcion.sql" />
+      <EmbeddedResource Include="SqlScripts\Triggers\change_estado_inscripcion.sql" />
+      <None Remove="SqlScripts\Triggers\check_estado_materia.sql" />
+      <EmbeddedResource Include="SqlScripts\Triggers\check_estado_materia.sql" />
+      <None Remove="SqlScripts\Triggers\check_inscripcion_alumno.sql" />
+      <EmbeddedResource Include="SqlScripts\Triggers\check_inscripcion_alumno.sql" />
+      <None Remove="SqlScripts\Triggers\update_historial_alumno.sql" />
+      <EmbeddedResource Include="SqlScripts\Triggers\update_historial_alumno.sql" />
+      <None Remove="SqlScripts\StoredProcedures\InsertEstadoAlumno.sql" />
+      <EmbeddedResource Include="SqlScripts\StoredProcedures\InsertEstadoAlumno.sql" />
+      <None Remove="SqlScripts\StoredProcedures\InsertFinPeriodo.sql" />
+      <EmbeddedResource Include="SqlScripts\StoredProcedures\InsertFinPeriodo.sql" />
+      <None Remove="SqlScripts\StoredProcedures\InsertTrayectoriaAlumno.sql" />
+      <EmbeddedResource Include="SqlScripts\StoredProcedures\InsertTrayectoriaAlumno.sql" />
       <None Remove="SqlScripts\Views\GetHorariosValidacion.sql" />
       <EmbeddedResource Include="SqlScripts\Views\GetHorariosValidacion.sql" />
+      <None Remove="SqlScripts\Seeds\seed_data.sql" />
+      <EmbeddedResource Include="SqlScripts\Seeds\seed_data.sql" />
     </ItemGroup>
 
     <ItemGroup>

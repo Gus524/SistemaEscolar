@@ -1,6 +1,8 @@
+DROP PROCEDURE IF EXISTS InsertEstadoAlumno;
+
 DELIMITER //
 
-CREATE OR ALTER PROCEDURE InsertEstadoAlumno(
+CREATE PROCEDURE InsertEstadoAlumno(
     IN boleta	BIGINT,
     IN plan		INT,
     IN carrera 	CHAR(1)

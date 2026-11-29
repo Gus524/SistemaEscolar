@@ -1,3 +1,5 @@
+DROP TRIGGER IF EXISTS change_cupo_grupo_horario;
+
 DELIMITER //
 
 CREATE TRIGGER change_cupo_grupo_horario
