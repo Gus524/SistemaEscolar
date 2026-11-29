@@ -1,0 +1,44 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: sistemaescolar-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-db_escolar}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  backend:
+    build:
+      context: ./backend/SistemaEscolarBack
+      dockerfile: WebApi/Dockerfile
+    container_name: sistemaescolar-backend
+    restart: unless-stopped
+    depends_on:
+      - mysql
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-db_escolar};Uid=root;Pwd=${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env};
+      JwtSettings__Key: ${JWT_KEY:?Set JWT_KEY in .env}
+      JwtSettings__Issuer: ${JWT_ISSUER:-SistemaEscolarApi}
+      JwtSettings__Audience: ${JWT_AUDIENCE:-SistemaEscolarClient}
+      JwtSettings__ExpiryInMinutes: ${JWT_EXPIRY_MINUTES:-60}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+
+  frontend:
+    build:
+      context: ./frontend/SistemaEscolarFront
+      dockerfile: Dockerfile
+    container_name: sistemaescolar-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-4200}:80"
+
+volumes:
+  mysql_data:

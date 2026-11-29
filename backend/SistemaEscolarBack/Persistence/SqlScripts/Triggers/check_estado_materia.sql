@@ -1,6 +1,8 @@
+DROP TRIGGER IF EXISTS check_estado_materia;
+
 DELIMITER //
 
-CREATE OR ALTER TRIGGER check_estado_materia
+CREATE TRIGGER check_estado_materia
     AFTER UPDATE ON Historial_Detalle
     FOR EACH ROW
 BEGIN

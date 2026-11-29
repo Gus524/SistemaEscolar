@@ -1,3 +1,5 @@
+DROP PROCEDURE IF EXISTS InsertFinPeriodo;
+
 DELIMITER //
 
 CREATE PROCEDURE InsertFinPeriodo (

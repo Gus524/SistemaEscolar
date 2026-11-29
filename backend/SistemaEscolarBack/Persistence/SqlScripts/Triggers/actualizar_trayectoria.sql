@@ -1,3 +1,5 @@
+DROP TRIGGER IF EXISTS actualizar_trayectoria;
+
 DELIMITER //
 
 CREATE TRIGGER actualizar_trayectoria

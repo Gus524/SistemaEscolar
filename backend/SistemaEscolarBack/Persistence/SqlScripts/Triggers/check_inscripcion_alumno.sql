@@ -1,3 +1,5 @@
+DROP TRIGGER IF EXISTS check_inscripcion_alumno;
+
 DELIMITER //
 
 CREATE TRIGGER check_inscripcion_alumno

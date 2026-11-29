@@ -1,3 +1,9 @@
 /backend/SistemaEscolarBack/WebApi/Properties/launchSettings.json
+/backend/SistemaEscolarBack/WebApi/appsettings.json
+/backend/SistemaEscolarBack/WebApi/appsettings.*.json
+!/backend/SistemaEscolarBack/WebApi/appsettings.example.json
 /backend/LLM/ArquitectoLLM.txt
 /backend/LLM/
+.env
+# Local AI runtime state
+.atl/
