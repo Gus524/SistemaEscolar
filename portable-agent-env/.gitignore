@@ -1,0 +1,12 @@
+# --- IDEs / Editors ---
+.idea/
+
+# --- IA ---
+.atl/
+
+# --- Obsidian ---
+.obsidian/
+
+# --- SDD State ---
+.sdd/
+
