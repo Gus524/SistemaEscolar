@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { changedFilesSince, flag, parseArgs, resolveBaseRef, run } from './lib/common';
+import { alteredOracles } from './phase-advance';
 import { runCoverage } from './qa-global-coverage';
+import { buildTestCommand } from './test-scoped';
 import { assertPhase, resolveStatePath, updateActiveSpec, type ActiveSpecState, type QaRecord } from './spec-init';
 import { checkFrontendInvariants } from './verify-frontend-invariants';
 
@@ -14,6 +16,25 @@ export function automatedChecks(spec: ActiveSpecState, threshold: number): Check
   for (const r of runCoverage(spec.scope, threshold)) {
     checks.push({ name: `Pruebas y cobertura (${r.scope})`, result: r.result, detail: `${r.coverage_pct ?? 'N/A'}% vs ${r.threshold}% · ${r.detail}` });
   }
+
+  if (spec.scope !== 'frontend') {
+    const arch = buildTestCommand({ scope: 'backend', type: 'architecture' });
+    const result = run(arch.cmd, arch.args, { cwd: arch.cwd });
+    const failures = `${result.stdout}`.split('\n').filter((l) => /^\s+Failed /.test(l)).map((l) => l.trim());
+    checks.push({
+      name: 'Pruebas de arquitectura (regla de dependencia, IgnoreQueryFilters)',
+      result: result.status === 0 ? 'PASS' : 'FAIL',
+      detail: result.status === 0 ? 'Sin violaciones.' : failures.join('; ') || 'Fallo al compilar o ejecutar SistemaEscolar.ArchitectureTests.',
+    });
+  }
+
+  const oracles = spec.tdd?.oracles ?? {};
+  const altered = alteredOracles(oracles);
+  checks.push({
+    name: 'Integridad de los oráculos RED',
+    result: Object.keys(oracles).length === 0 ? 'N/A' : altered.length === 0 ? 'PASS' : 'FAIL',
+    detail: altered.length === 0 ? `${Object.keys(oracles).length} prueba(s) sin cambios desde RED.` : `Modificadas: ${altered.join(', ')}`,
+  });
 
   const lint = run('bun', ['run', 'scripts/agent-lint/index.ts']);
   checks.push({ name: 'Linter de gobernanza (lint:agents)', result: lint.status === 0 ? 'PASS' : 'FAIL', detail: lint.status === 0 ? 'Sin violaciones.' : lint.stderr.split('\n').slice(0, 6).join(' ') });

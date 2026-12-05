@@ -3,6 +3,8 @@ import path from 'node:path';
 import { changedFilesSince, flag, parseArgs, PATHS, resolveBaseRef, stateRoot, type ChangedFile } from './lib/common';
 import { checkRepository, formatReport, type ImpactReport } from './detect-arch-impact';
 import { assertPhase, getActiveSpecPath, resolveStatePath } from './spec-init';
+import { readTelemetry } from './lib/telemetry';
+import { contextFiles, renderSummary, summarize } from './telemetry-report';
 import { validateArtifactContent } from './verify-artifact';
 
 export const MIN_NO_ADR_REASON = 15;
@@ -65,6 +67,14 @@ function main() {
   console.log(`[spec:archive] ${gate.message}`);
 
   const specDir = resolveStatePath(spec.spec_dir);
+  const contextPath = resolveStatePath(spec.context_file);
+  const context = fs.existsSync(contextPath) ? contextFiles(fs.readFileSync(contextPath, 'utf8')) : null;
+  fs.mkdirSync(resolveStatePath(spec.reports_dir), { recursive: true });
+  fs.writeFileSync(
+    path.join(resolveStatePath(spec.reports_dir), 'telemetry.md'),
+    renderSummary(spec.slug, summarize(readTelemetry().filter((e) => e.spec === spec.slug), context)),
+    'utf8',
+  );
   const today = new Date().toISOString().split('T')[0];
   const destination = path.join(stateRoot(), 'specs', 'archive', `${today}-${spec.slug}`);
   fs.mkdirSync(path.dirname(destination), { recursive: true });

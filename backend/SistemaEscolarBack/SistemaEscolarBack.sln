@@ -1,5 +1,6 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
+# 
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Core", "Core", "{A4752257-41CC-4772-8C06-E9D70E3AF97F}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Presentation", "Presentation", "{3EF32EE2-A6C7-4576-996D-A73533798126}"
@@ -23,6 +24,8 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SistemaEscolar.IntegrationTests", "SistemaEscolar.IntegrationTests\SistemaEscolar.IntegrationTests.csproj", "{9DDB7ABE-9FAA-4AEC-A019-AC1ADF3CF96E}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SistemaEscolar.UnitTests", "SistemaEscolar.UnitTests\SistemaEscolar.UnitTests.csproj", "{E088A250-2A0A-422F-87F1-CB55B9ABC4AE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SistemaEscolar.ArchitectureTests", "SistemaEscolar.ArchitectureTests\SistemaEscolar.ArchitectureTests.csproj", "{928F2760-3BA1-4D46-8016-6C89F1EA9C54}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -62,6 +65,10 @@ Global
 		{E088A250-2A0A-422F-87F1-CB55B9ABC4AE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E088A250-2A0A-422F-87F1-CB55B9ABC4AE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E088A250-2A0A-422F-87F1-CB55B9ABC4AE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{928F2760-3BA1-4D46-8016-6C89F1EA9C54}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{928F2760-3BA1-4D46-8016-6C89F1EA9C54}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{928F2760-3BA1-4D46-8016-6C89F1EA9C54}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{928F2760-3BA1-4D46-8016-6C89F1EA9C54}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{DA2977BF-EBC5-451F-B520-BDF682438EE5} = {3EF32EE2-A6C7-4576-996D-A73533798126}
@@ -72,5 +79,6 @@ Global
 		{0DBCBAF0-D7D1-4CC0-9B8C-23428F170D39} = {27D90837-B826-4BF1-BA5F-4B67A558CC6A}
 		{9DDB7ABE-9FAA-4AEC-A019-AC1ADF3CF96E} = {601923A1-B912-4DC4-A3DA-7855909E4B9D}
 		{E088A250-2A0A-422F-87F1-CB55B9ABC4AE} = {601923A1-B912-4DC4-A3DA-7855909E4B9D}
+		{928F2760-3BA1-4D46-8016-6C89F1EA9C54} = {601923A1-B912-4DC4-A3DA-7855909E4B9D}
 	EndGlobalSection
 EndGlobal

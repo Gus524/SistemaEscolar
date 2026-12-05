@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { appendTelemetry } from '../lib/telemetry';
 import { readActiveSpec } from '../spec-init';
 
 /**
@@ -102,6 +103,9 @@ function main() {
   const command: string = isClaude ? payload.tool_input?.command ?? '' : payload.toolCall?.args?.CommandLine ?? '';
   const result = evaluateCommand(command, currentContext());
 
+  if (result.decision === 'deny') {
+    appendTelemetry({ event: 'blocked', tool: isClaude ? payload.tool_name : payload.toolCall?.name, agent: payload.agent_type ?? 'main', target: command, reason: result.reason });
+  }
   if (isClaude) {
     if (result.decision === 'deny') {
       console.error(result.reason);

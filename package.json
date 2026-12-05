@@ -22,6 +22,7 @@
     "qa:init-report": "bun run scripts/sdd/qa-init-report.ts",
     "adr:check": "bun run scripts/sdd/detect-arch-impact.ts",
     "search:adr": "bun run scripts/sdd/search-adr.ts",
+    "odd:report": "bun run scripts/sdd/telemetry-report.ts",
     "lint:agents": "bun run scripts/agent-lint/index.ts",
     "test:governance": "bun test scripts/sdd scripts/agent-lint"
   },
