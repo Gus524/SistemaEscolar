@@ -7,3 +7,10 @@
 .env
 # Local AI runtime state
 .atl/
+
+# --- Entorno agéntico ODD ---
+# Estado local del pipeline (spec activa, aprobaciones, telemetría)
+.sdd/
+node_modules/
+.idea/
+.obsidian/
