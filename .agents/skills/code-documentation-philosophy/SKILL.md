@@ -48,7 +48,7 @@ public readonly record struct Dinero
     public Dinero(decimal monto, Moneda moneda)
     {
         if (monto < 0) 
-            throw new DomainException(MontoMenorACero);
+            throw new ArgumentOutOfRangeException(nameof(monto), "El monto no puede ser negativo.");
 
         Monto = monto;
         Moneda = moneda;

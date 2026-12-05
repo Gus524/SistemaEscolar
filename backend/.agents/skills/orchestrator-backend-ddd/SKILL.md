@@ -1,36 +1,31 @@
 ---
 name: orchestrator-backend-ddd
-description: Strategic DDD rules and guidelines for designing C# Hexagonal Architecture specs and backend task matrices. Use when the Orchestrator assumes SCOPE: backend or SCOPE: fullstack.
+description: Guía del orquestador para redactar intent.md y coordinar las fases ODD en tareas de backend. Úsala cuando el alcance declarado sea backend o fullstack.
 ---
 
-# Backend Strategic DDD System Design Skill
+# Orquestación de tareas de backend
 
-Strategic system design rules and guidelines for the Orchestrator when producing C# Hexagonal Architecture specifications (`design.md`) and task routing matrices (`tasks.md`).
+## Cuándo usar esta skill
 
-## When to use this skill
+- Cuando `spec:init` se ejecutó con `--scope=backend` o `--scope=fullstack`.
+- En la Fase 1, al redactar `intent.md` para un cambio de backend.
+- En la Fase 2, al delegar al agente QA/TDD (RED) y al implementador (GREEN).
 
-- Use this skill when the developer declares `SCOPE: backend` or `SCOPE: fullstack`.
-- Use this skill during Phases 1 to 4 when designing C# domain contracts, aggregate roots, or CQRS handlers.
-- Use this skill when generating level 2 task matrices assigned to `tactical-ddd-modeler` or `acl-legacy-integration-expert`.
+## Cómo usarla
 
-## How to use it
+### 1. `--bc` correcto
 
-### 1. Mandatory `domain_impact` Declaration
+El contexto sale de `/.agents/knowledge/bounded-context-map.md` (p. ej. `Reinscripcion`). Regístralo en `spec:init --bc=<Contexto>`: lo usan `test:scoped` y las compuertas de fase.
 
-Every backend `design.md` artifact MUST begin with:
-```yaml
-domain_impact:
-  domain_model_changed: true | false
-  abstractions_changed: true | false
-  target_bc: "<BoundedContextName>"
-```
+### 2. `intent.md` de backend
 
-### 2. Task Routing Matrix Formatting
+Sigue el contrato de `/.agents/rules/global-orchestration.md`. Para backend, además:
+- En **Invariantes**, di en qué agregado vive cada regla (p. ej. "`Inscripcion` rechaza un `GrupoHorario` con `Disponibles` nulo o < 1").
+- En **Contratos de frontera**, solo firmas: `public void VerificarCupoDisponible()`, nunca cuerpos.
+- En **Skills aplicables**, para backend casi siempre: `ddd-technical-patterns`, `cqrs-application-handlers`, `hexagonal-clean-architecture`, `dotnet-testing-strategy`, `ubiquitous-language`.
 
-All task items in `tasks.md` MUST follow the strict routing format:
-`- [ ] [TASK-001] [AGENT: tactical-ddd-modeler] Create PlantillaPrestamo aggregate root... (Ref: design.md#PlantillaPrestamo)`
-`- [ ] [TASK-002] [AGENT: acl-legacy-integration-expert] [DEPENDS: TASK-001] Implement ILoanRepository... (Ref: design.md#ILoanRepository)`
+### 3. Delegación en Fase 2
 
-### 3. Local TDD Scenarios Mandate
-
-For every Aggregate, Handler, or Adapter specified in `design.md`, include a `### Local TDD Scenarios` subsection detailing business test cases in Given-When-Then format.
+1. `domain-quality-testing-expert` escribe las pruebas RED a partir de las invariantes. No toca código de producción.
+2. `tactical-ddd-modeler` implementa lo mínimo para ponerlas en verde. No toca pruebas.
+3. El orquestador no escribe código ni pruebas.

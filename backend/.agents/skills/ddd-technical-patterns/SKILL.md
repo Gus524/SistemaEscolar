@@ -1,56 +1,38 @@
 ---
 name: ddd-technical-patterns
-description: Technical C# 14 / .NET 10 implementation blueprints for Aggregate Roots, Value Objects, and Domain Events. Use when authoring core domain models, value object structs, or domain event records.
+description: Patrones tácticos DDD del backend real (agregados, value objects, invariantes) en C# 12. Úsala cuando modeles o modifiques entidades, agregados o value objects de Domain, o cuando muevas una regla de negocio de un handler al dominio.
 ---
 
-# DDD Technical Patterns Skill
+# Patrones tácticos DDD
 
-Implementation blueprints for Aggregate Roots, Value Objects, and Domain Events in C# 14 / .NET 10.
+## Cuándo usar esta skill
 
-## When to use this skill
+- Al agregar comportamiento o invariantes a una entidad de `Domain/Entities`.
+- Al crear un value object en `Domain/ValueObjects`.
+- Al mover una regla que hoy vive en un handler hacia el agregado que le corresponde.
 
-- Use this skill when modeling backend Aggregate Roots, enforcing private constructors and static factory methods.
-- Use this skill when creating strongly-typed Value Objects (`readonly record struct` vs `readonly record`).
-- Use this skill when defining immutable Domain Event records in past tense.
+## Cómo usarla
 
-## How to use it
+### 1. Reglas
 
-### 1. Technical Rules & Blueprints
+1. **La invariante vive en el agregado que la protege.** El handler carga el agregado, llama a su método y guarda; no evalúa reglas de negocio.
+2. **Colecciones encapsuladas:** lista privada `_detalles` expuesta como `IReadOnlyCollection<T>`; se modifica solo con métodos del agregado (como hace `Inscripcion.AgregarMateria`).
+3. **Constructor privado sin parámetros** para EF Core cuando la entidad se crea por fábrica.
+4. **Value objects inmutables:** `readonly record struct` para valores simples (`HorarioBloque`) o clase sin setters con fábrica estática (`HorarioTemporal.FromGrupoHorarioEntity`). Validan en su construcción.
+5. **Nulos explícitos:** si una propiedad es `int?` (p. ej. `GrupoHorario.Disponibles`), la regla decide qué significa `null` y lo prueba. Una comparación `null < 1` da `false` en C#: nunca la uses como validación.
+6. **Errores:** según `/backend/.agents/rules/domain-error-policy.md`.
+7. **No refactorices de más:** las entidades existentes con setters públicos se dejan así salvo que la tarea lo pida (deuda registrada en `backend-architecture.md`).
+
+### 2. Ejemplo
 
 ```csharp
-// 1. Aggregate Root (Design by Contract)
-public sealed class PlantillaPrestamo : AggregateRoot<PlantillaPrestamoId>
+// ✅ La regla vive en la entidad y trata el nulo explícitamente
+public void VerificarCupoDisponible()
 {
-    public string Nombre { get; private set; }
-    public Dinero CapitalMaximo { get; private set; }
-
-    private PlantillaPrestamo(PlantillaPrestamoId id, string nombre, Dinero capitalMaximo) : base(id)
-    {
-        Nombre = nombre;
-        CapitalMaximo = capitalMaximo;
-    }
-
-    public static PlantillaPrestamo CrearNueva(PlantillaPrestamoId id, string nombre, Dinero capitalMaximo)
-    {
-        if (string.IsNullOrWhiteSpace(nombre))
-            throw new DomainException(NombreRequerido);
-
-        var plantilla = new PlantillaPrestamo(id, nombre, capitalMaximo);
-        plantilla.AddDomainEvent(new PlantillaDePrestamoCreada(id));
-        return plantilla;
-    }
+    if (Disponibles is null or < 1)
+        throw new InvalidOperationException($"No hay cupo disponible en la materia {NoMateria}.");
 }
 
-// 2. Value Objects
-public readonly record struct PlantillaPrestamoId(int Value); // Allocation-free wrapper
-public readonly record Nombre(string Primer, string ApellidoPaterno); // Complex VO
-
-// 3. Domain Events
-public record PlantillaDePrestamoCreada(PlantillaPrestamoId Id) : DomainEvent;
+// ❌ La regla vive en el handler y deja pasar el nulo
+if (grupo.Disponibles < 1) throw new ApiException("Sin cupo");
 ```
-
-### 2. Verification Invariants
-
-- Anemic entities with public parameterless constructors or public setters are rejected.
-- Primitive obsession on Entity IDs is prohibited; IDs must use strongly-typed `readonly record struct`.
-- Mutating operations MUST be encapsulated inside the Aggregate Root; external `foreach` mutation loops in handlers are prohibited.

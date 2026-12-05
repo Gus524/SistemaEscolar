@@ -1,17 +1,20 @@
 ---
 name: frontend-abstractions-catalog
-description: Cross-cutting Angular abstractions, interceptors, tokens, and response envelopes for the frontend.
+description: Abstracciones transversales reales del frontend Angular que todo componente o servicio debe reutilizar.
 domain: frontend
 ---
 
-# Shared Frontend Core Abstractions Catalog
+# Catálogo de abstracciones del frontend
 
-| Abstraction | Layer / Path | Purpose | Mandatory Usage Rule |
+| Abstracción | Ubicación | Propósito | Regla de uso |
 | :--- | :--- | :--- | :--- |
-| `ApiResponse<T>` | `libs/shared/models` | Standardized HTTP response envelope | ALL HttpServices (`api/`) MUST return `ApiResponse<T>` |
-| `tenantInterceptor` | `libs/shared/data-access` | Multi-tenancy HTTP interceptor (`X-Tenant-ID`) | Registered globally in `providerCoreInfraestructure` |
-| `tokenInterceptor` | `libs/shared/data-access` | Bearer JWT auth interceptor with bypass support | Registered globally in `providerCoreInfraestructure` |
-| `BYPASS_AUTH` | `libs/shared/data-access` | HttpContextToken for unauthenticated endpoints | Use `publicContext()` for public endpoints bypass |
-| `providerCoreInfraestructure` | `libs/shared/data-access` | Global HTTP infrastructure & zoneless provider | Mandatory registration in `app.config.ts` |
-| `API_URL` | `libs/shared/data-access` | InjectionToken for backend base URL | Inject via `inject(API_URL)` in HttpServices |
-| `TENANT_CONFIG` | `libs/shared/data-access` | InjectionToken for tenant configuration | Mandatory provider at tenant app root initialization |
+| `ApiResponse<T>` | `core/models/api.response.ts` | Envoltura de la respuesta del backend (`succeeded`, `message`, `errors`, `data`) | Los servicios `*-api.ts` tipan sus respuestas HTTP con ella. |
+| `API_URL` | `core/config/api.token.ts` | `InjectionToken` con la URL base del backend | Inyéctalo con `inject(API_URL)`; nunca escribas la URL a mano. |
+| `tokenInterceptor` | `core/interceptors/token-interceptor.ts` | Agrega el JWT a cada petición | Ya registrado en `app.config.ts`. |
+| `BYPASS_AUTH` / `publicContext()` | `core/contexts/public.context.ts` | Marca peticiones públicas (sin token) | Úsalo solo en endpoints sin autenticación (login). |
+| Guards (`authGuard`, `publicGuard`, `redirectGuard`, `roleGuard`) | `core/guards/` (barril `index.ts`) | Control de acceso por sesión y rol | Toda ruta nueva declara su guard. |
+| `AuthState` | `core/services/auth/` | Sesión del usuario con Signals | Fuente única del usuario actual en el frontend. |
+| Facades (`*-facade.ts`) | `core/services/<contexto>/` | Estado de pantalla con Signals sobre un `*-api.ts` | Las páginas consumen facades, no `HttpClient`. |
+| `AsyncState` | `core/utils/async-state.util.ts` | Manejo uniforme de `loading`/`error` | Las facades lo usan para ejecutar peticiones. |
+| Adapters (`*.adapter.ts`) | `core/adapters/` (barril `index.ts`) | Funciones puras DTO → modelo de vista | Toda transformación de respuesta pasa por un adapter. |
+| Componentes presentacionales | `shared/ui/` | UI reutilizable sin estado de servidor | Solo `input()`/`output()`; no inyectan servicios de datos. |

@@ -1,51 +1,58 @@
 ---
 name: dotnet-testing-strategy
-description: Guidelines for xUnit, FluentAssertions, NSubstitute, BDD (Given-When-Then), Test Fixtures, and WebApplicationFactory integration tests. Use when writing or executing C# unit and integration tests.
+description: Estrategia de pruebas del backend real con xUnit, FluentAssertions y Moq, ubicación de pruebas y comando de ejecución acotada. Úsala cuando escribas pruebas en la fase RED o ejecutes pruebas del backend.
 ---
 
-# .NET Testing Strategy Skill
+# Estrategia de pruebas del backend
 
-Guidelines for xUnit, FluentAssertions, NSubstitute, BDD Given-When-Then, and WebApplicationFactory tests in .NET.
+## Cuándo usar esta skill
 
-## When to use this skill
+- En la Fase 2 (RED), al escribir las pruebas que definen el comportamiento esperado.
+- Al decidir qué se prueba con objetos reales y qué con dobles.
+- Al ejecutar pruebas del backend.
 
-- Use this skill when authoring backend unit tests for Aggregate Roots, CQRS Handlers, or Domain Services.
-- Use this skill when writing integration tests using `WebApplicationFactory` or test database containers.
-- Use this skill when running local TDD chunk verification commands.
+## Cómo usarla
 
-## How to use it
+### 1. Herramientas y ubicación
 
-### 1. Mandatory Tech Stack & Mocking Policy
+- **xUnit** (`[Fact]`, `[Theory]` + `[InlineData]`), **FluentAssertions** (`.Should()`), **Moq** (`Mock<T>`).
+- Unitarias: `SistemaEscolar.UnitTests/<Capa>/<ruta espejo del código>/`, namespace `SistemaEscolar.UnitTests.<Capa>.<...>`.
+  - Dominio: `SistemaEscolar.UnitTests/Domain/<Contexto>/<Entidad>Tests.cs`.
+  - Handlers: `SistemaEscolar.UnitTests/Application/Features/<Contexto>/<Commands|Queries>/`.
+- Integración: `SistemaEscolar.IntegrationTests/` (WebApplicationFactory + Testcontainers MySQL; necesita Docker).
+- Arquitectura: `SistemaEscolar.ArchitectureTests/`.
 
-- **Test Runner:** xUnit (`[Fact]`, `[Theory]`, `[InlineData]`)
-- **Assertions:** FluentAssertions (`.Should().Be()`, `.Should().Throw<T>()`)
-- **Mocking Policy (NSubstitute):**
-  - Core Domain: 0 Mocks. Use pure C# domain objects only.
-  - Application Handlers: Permitted ONLY for external adapter ports (`IEmailSender`).
-  - Persistence Infrastructure: 0 Mocks. Use real test databases.
+### 2. Reglas
 
-### 2. Given-When-Then Code Blueprint
+1. **Dominio sin mocks:** se prueba con objetos reales. Si la entidad solo se construye por reflexión o EF, crea un *object mother* en el proyecto de pruebas.
+2. **Handlers:** mocks solo de puertos (`IRepositoryAsync<T>`, `I*Repository`, `ICurrentUserService`).
+3. **Nombre:** `Metodo_Escenario_DebeResultado` (p. ej. `AgregarMateria_GrupoSinCupo_DebeLanzarExcepcion`), como las pruebas existentes.
+4. **Casos borde obligatorios:** nulos, cero, límites y el caso feliz.
+5. **Una prueba por regla del `intent.md`:** cada invariante y criterio de aceptación tiene al menos una prueba.
+6. **En fase RED las pruebas deben compilar y fallar por la razón correcta** (la regla no existe o no se cumple), no por un error de compilación.
 
-```csharp
-[Fact]
-public void Given_InvalidNegativeAmount_When_CreatingOrder_Then_ShouldThrowDomainException()
-{
-    // Given
-    var validCustomerId = CustomerId.New();
-    var invalidAmount = Money.From(-100m, "USD");
+### 3. Ejecución
 
-    // When
-    var action = () => Order.Create(OrderId.New(), validCustomerId, invalidAmount);
+Solo con el script acotado (el hook bloquea `dotnet test` directo):
 
-    // Then
-    action.Should().Throw<DomainException>()
-          .Which.Error.Should().Be(MontoMenorACero);
-}
+```bash
+bun run test:scoped --bc=<Contexto> --type=unit --scope=backend
 ```
 
-### 3. Test Runner Command
+`--bc` filtra por namespace: `--bc=Reinscripcion` ejecuta las pruebas cuyo nombre completo contiene `.Reinscripcion.`.
 
-Execute TDD checks exclusively via:
-```bash
-bun run test:scoped --bc=<BC_NAME> --type=<unit|integration|all> --scope=backend
+### 4. Ejemplo
+
+```csharp
+[Theory]
+[InlineData(null)]
+[InlineData(0)]
+public void VerificarCupoDisponible_SinCupo_DebeLanzarExcepcion(int? disponibles)
+{
+    var grupo = new GrupoHorario { NoMateria = "C101", Disponibles = disponibles };
+
+    var accion = () => grupo.VerificarCupoDisponible();
+
+    accion.Should().Throw<InvalidOperationException>().WithMessage("*cupo*");
+}
 ```

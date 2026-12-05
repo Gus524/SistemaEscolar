@@ -1,38 +1,30 @@
 ---
 name: frontend-ui-adapters
-description: Technical blueprints for HTTP ApiServices (@Service), FormData transformations, DTO Mappers, and Repository Command Services. Use when building frontend API integration, data mappers, or repository services.
+description: Patrón real de acceso a datos del frontend (servicio API, adapter y facade). Úsala cuando conectes una pantalla con un endpoint del backend o agregues un modelo o adapter.
 ---
 
-# Frontend UI Adapters & Data Access Skill
+# Acceso a datos: API, adapter y facade
 
-Implementation patterns for 3-tier frontend data access: `api/` services wrapping HTTP/FormData, `adapters/` pure mappers, and `repository/` business command services.
+## Cuándo usar esta skill
 
-## When to use this skill
+- Al consumir un endpoint nuevo del backend.
+- Al agregar un modelo de vista o un DTO.
+- Al crear o modificar una facade.
 
-- Use this skill when authoring HTTP `api/` services with `@Service()` and `httpResource`.
-- Use this skill when writing pure mapper functions inside `adapters/`.
-- Use this skill when creating Repository command services inside `repository/`.
+## Cómo usarla
 
-## How to use it
+### 1. Las tres piezas
 
-### 1. Technical Rules & Blueprints
+| Pieza | Ubicación | Responsabilidad |
+| :--- | :--- | :--- |
+| `<contexto>-api.ts` | `core/services/<contexto>/` | `HttpClient` + `API_URL`; devuelve `Observable` tipado con `ApiResponse<T>`. Sin estado. |
+| `<nombre>.adapter.ts` | `core/adapters/` | Función pura DTO → modelo de vista. Exportada por `core/adapters/index.ts`. |
+| `<nombre>-facade.ts` | `core/services/<contexto>/` | Estado con Signals, ejecuta la petición con `AsyncState` y aplica el adapter. |
 
-1. **`api/` Services:** Wrap HTTP operations using `@Service()`, handling headers and converting multipart payloads to `FormData`.
-2. **`adapters/` Mappers:** Pure functions converting `api/response` DTOs to `models/domain` ViewModels.
-3. **`repository/` Services:** Inject `api/` services, execute business mutations via `subscribe()`, and call `.reload()` on `httpResource` to reflect real-time backend state. Do NOT catch errors locally (handled by Global Interceptor) or perform optimistic local state mutations.
+### 2. Reglas
 
-```typescript
-// Repository Command Service (repository/prestamo.ts)
-@Service()
-export class PrestamoRepository {
-  private api = inject(PrestamoApi);
-  readonly prestamos = this.api.prestamosResource;
-
-  solicitar(form: PrestamoFormModel, archivo?: File): void {
-    const request: PrestamoRequest = { rfc: form.rfc, monto: form.monto };
-    this.api.solicitar(request, archivo).subscribe({
-      next: () => this.prestamos.reload()
-    });
-  }
-}
-```
+1. DTOs y modelos van en `core/models/<contexto>/` con su `index.ts`.
+2. La página consume la facade; nunca el API ni `HttpClient`.
+3. Los errores HTTP los expone `AsyncState.error`; no hay `try/catch` en componentes.
+4. URLs construidas con `inject(API_URL)` y la ruta versionada del backend (`/api/v1/<Contexto>/...`).
+5. Cada pieza nueva se exporta en el barril de su carpeta.

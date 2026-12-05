@@ -1,44 +1,53 @@
 ---
 name: cqrs-application-handlers
-description: Custom in-house Mediator pattern blueprints for C# 14 / .NET 10 Commands and Queries. Use when implementing Application use cases, MediatR handlers, or read-only IQueryExecutor handlers.
+description: Convenciones reales de comandos, queries, handlers y validadores con MediatR 13 en la capa Application. Úsala cuando implementes o modifiques un caso de uso, su validador o el endpoint que lo expone.
 ---
 
-# CQRS Application Handlers Skill
+# Comandos y queries con MediatR
 
-Blueprints for C# 14 / .NET 10 Commands (`ICommandHandler`) and Queries (`IQueryHandler` with `IQueryExecutor` across layer boundaries).
+## Cuándo usar esta skill
 
-## When to use this skill
+- Al crear un comando o query nuevo en `Application/Features/<Contexto>/`.
+- Al modificar un handler existente.
+- Al exponer un caso de uso en un controller.
 
-- Use this skill when implementing Application Use Case Command Handlers inside `Core.[Context].Application.Features.[Feature].Commands`.
-- Use this skill when defining Query contracts in `Application` and implementing read-only Query Handlers in `Persistence` or `Common.Services`.
-- Use this skill when auditing layer boundary segregation between read queries and write commands.
+## Cómo usarla
 
-## How to use it
+### 1. Estructura de carpetas
 
-### 1. Layer Boundary Rules
+```
+Application/Features/<Contexto>/
+├── Commands/<Nombre>/
+│   ├── <Nombre>Command.cs            ← IRequest<Response<T>>
+│   ├── <Nombre>CommandHandler.cs     ← IRequestHandler<<Nombre>Command, Response<T>>
+│   └── <Nombre>CommandValidator.cs   ← AbstractValidator<<Nombre>Command>
+└── Queries/<Nombre>/
+    ├── <Nombre>Query.cs
+    ├── <Nombre>QueryHandler.cs
+    └── <Nombre>QueryValidator.cs
+```
 
-- **Query Request Contract & DTO (`IRequest<TResponse>` & DTOs):** MUST be defined inside `Application` (`Core.[Context].Application.Features.[Feature].Queries`).
-- **Concrete Query Handler (`IQueryHandler` using `IQueryExecutor`):** MUST be implemented in `Persistence` / `Common.Services` (e.g., `Common.Services.[Context].Queries`).
-- **Commands & Handlers (`ICommandHandler`):** Reside inside `Application`, mutating domain state via Aggregate Roots and `IUnitOfWork`.
+### 2. Reglas
 
-### 2. Code Blueprints
+1. **Comandos mutan agregados** a través de `IRepositoryAsync<T>` + especificaciones y llaman `SaveChangesAsync` una vez.
+2. **Queries no mutan nada.** Para pantallas de solo lectura usan un `I<Contexto>Repository` que devuelve DTOs desde vistas SQL.
+3. **Handlers delgados:** obtener usuario (`ICurrentUserService`), cargar, invocar el dominio, persistir, devolver `Response<T>`. Sin reglas de negocio en el handler.
+4. **Inyección por constructor primario**, como en los handlers existentes.
+5. **Mensajes al usuario en español.**
+6. **Endpoint:** método en `<Contexto>Controller` con `[Authorize(Roles = "...")]` que solo hace `mediator.Send(...)`.
+
+### 3. Ejemplo
 
 ```csharp
-// Command Handler (In Application Layer)
-public record RegistrarPrestamoCommand(int TenantId, string RfcSolicitante, decimal MontoSolicitado) : IRequest<PrestamoDto>;
-
-public class RegistrarPrestamoCommandHandler(
-    IPrestamoRepository prestamoRepository,
-    IUnitOfWork unitOfWork
-) : ICommandHandler<RegistrarPrestamoCommand, PrestamoDto>
+public class ValidarReinscripcionCommandHandler(
+    ICurrentUserService currentUserService,
+    IRepositoryAsync<Inscripcion> inscripcionRepository
+) : IRequestHandler<ValidarReinscripcionCommand, Response<bool>>
 {
-    public async Task<Response<PrestamoDto>> Handle(RegistrarPrestamoCommand request, CancellationToken cancellationToken)
+    public async Task<Response<bool>> Handle(ValidarReinscripcionCommand request, CancellationToken ct)
     {
-        var id = PlantillaPrestamoId.New();
-        var aggregate = PlantillaPrestamo.CrearNueva(id, request.RfcSolicitante, Dinero.De(request.MontoSolicitado));
-        prestamoRepository.Add(aggregate);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return Response.Success(new PrestamoDto(aggregate));
+        // cargar agregado → invocar método de dominio → UpdateAsync + SaveChangesAsync
+        return Response<bool>.Success(true, "Horario guardado correctamente.");
     }
 }
 ```

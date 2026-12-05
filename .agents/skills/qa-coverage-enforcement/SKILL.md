@@ -1,29 +1,29 @@
 ---
 name: qa-coverage-enforcement
-description: Rules and execution commands for the Global QA Gatekeeper to enforce the 80% test coverage threshold. Use when executing Phase 6 QA verification or auditing test coverage across backend and frontend.
+description: Reglas y comandos de la Fase 3 para exigir cobertura de pruebas sobre el código modificado y completar el reporte de QA. Úsala cuando ejecutes o audites la Fase 3 (Gobernanza y QA).
 ---
 
-# QA Coverage Enforcement Skill
+# Cobertura y reporte de QA (Fase 3)
 
-Rules and execution commands for the Global QA Gatekeeper to enforce the 80% test coverage threshold across the repository.
+## Cuándo usar esta skill
 
-## When to use this skill
+- En la Fase 3 del flujo ODD, al generar y completar `specs/<slug>/reports/qa-report.md`.
+- Al interpretar el resultado de `bun run qa:coverage`.
 
-- Use this skill during Phase 6 (QA Audit) when evaluating global test suite coverage and overall system quality.
-- Use this skill when verifying test coverage thresholds for backend or frontend scopes.
-- Use this skill when completing the qualitative QA audit report (`qa-report.md`).
+## Cómo usarla
 
-## How to use it
+### 1. Qué se mide
 
-### 1. Mandatory Execution Protocol
+`qa:coverage` ejecuta las pruebas con cobertura y calcula el **porcentaje de líneas cubiertas de los archivos de producción modificados en la tarea** (desde el commit base de la spec). No exige 80 % a todo el repositorio, cuya línea base es baja: exige que **lo que se toca quede probado**.
 
-1. Execute global QA coverage checks using the dedicated QA runner script:
-   ```bash
-   bun run qa:coverage --scope=<backend|frontend> --threshold=80
-   ```
-2. Do NOT use `test:scoped` for global QA evaluation; `test:scoped` is reserved for developer chunk-level checks.
+### 2. Protocolo
 
-### 2. Verification & Halt Invariants
+1. El orquestador ejecuta `bun run qa:init-report`. El script corre `qa:coverage`, las verificaciones deterministas y crea `qa-report.md` con los resultados automáticos y `status: PENDING`.
+2. El agente QA completa la auditoría cualitativa (Lenguaje Ubicuo, encapsulación de agregados, handlers delgados, HTML semántico si aplica) y cambia `status` a `PASSED` o `FAILED`.
+3. `bun run phase:advance --from=3 --to=4` solo avanza si el reporte dice `PASSED` y los resultados automáticos son verdes.
 
-- **Exit Code 0:** Coverage meets or exceeds the 80% threshold and all automated tests passed. Proceed to complete the qualitative audit sections in `qa-report.md`.
-- **Exit Code 1:** Tests failed or global coverage fell below 80%. Immediately halt and emit a Claim Check payload indicating `FAILURE` with a summary of the deficit so the Orchestrator can alert the developer.
+### 3. Interpretación
+
+- **Código de salida 0:** cobertura del código modificado ≥ umbral (80 % por defecto) y pruebas en verde.
+- **Código de salida 1:** alguna prueba falló o la cobertura quedó por debajo. La tarea regresa a la Fase 2 (GREEN) con la traza del error.
+- **Sin archivos de producción modificados:** el resultado es `N/A` y no bloquea.

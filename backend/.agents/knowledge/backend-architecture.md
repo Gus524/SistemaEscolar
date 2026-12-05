@@ -1,21 +1,38 @@
 ---
 name: backend-architecture
-description: Monolithic Modular structural topology, layer rules, and multi-tenant proxy mechanics.
+description: Topología real de proyectos del backend, regla de dependencias vigente y deuda arquitectónica conocida.
 domain: backend
 ---
 
-# Monolithic Modular Architecture
+# Arquitectura del backend (estado real)
 
-## Bounded Context Project Structure
-Each Bounded Context (BC) is organized as an isolated C# Class Library with strict internal boundaries:
-1. **Domain**: Aggregates, Entities, Value Objects, Domain Services, and Domain Events. ZERO external dependencies.
-2. **Application**: Use Case Handlers (Commands/Queries), DTOs, Port Interfaces, and FluentValidators. Returns `Response<T>`.
-3. **Infrastructure (Adapters Out)**: EF Core DbContexts, Table Configurations, External API Adapters, and Logging.
-4. **Presentation (Adapters In)**: ASP.NET Core Web API Controllers translating `Response<T>` to HTTP status codes.
+Solución: `backend/SistemaEscolarBack/SistemaEscolarBack.sln` (.NET 8). Clean Architecture con un solo `Domain` compartido por todos los contextos.
 
-## Multi-Tenancy Architecture
-- Multi-tenancy is resolved on every request via the `X-Tenant-ID` HTTP header.
-- Persistence resolution MUST execute through `TenantRepositoryProxy`, dynamically routing queries to the correct isolated SQL Server database context.
+## Proyectos y referencias actuales
 
-## Key Rule
-Communication between Core Domains MUST be via **Domain Events** (Asynchronous) to maintain low coupling.
+| Proyecto | Rol (hexagonal) | Referencias de proyecto |
+| :--- | :--- | :--- |
+| `Domain` | Núcleo: entidades, value objects, enums | Ninguna |
+| `Application` | Casos de uso (MediatR), puertos (`Interfaces/`), DTOs, especificaciones, validadores | `Domain` |
+| `Persistence` | Adaptador de salida: EF Core 9 + MySQL, configuraciones, vistas, repositorios, migraciones, seeder | `Application`, `Common`, `Domain` |
+| `Identity` | Adaptador de salida: autenticación JWT con ASP.NET Identity | `Application`, `Common`, `Persistence` |
+| `Common` | `ApplicationUser` (usuario de Identity ligado a `Alumno`/`Docente`/`Gestion`) | `Application` |
+| `WebApi` | Adaptador de entrada: controllers, middleware, composición (`Program.cs`) | `Application`, `Identity`, `Persistence` |
+| `SistemaEscolar.UnitTests` | Pruebas unitarias (xUnit) | `Application`, `Domain`, `WebApi` |
+| `SistemaEscolar.IntegrationTests` | Pruebas de integración (WebApplicationFactory + Testcontainers MySQL) | `WebApi` |
+
+## Regla de dependencia vigente
+
+`Domain` no depende de nada del proyecto. `Application` solo de `Domain`. Los adaptadores (`Persistence`, `Identity`, `WebApi`) dependen hacia adentro. Los controllers no usan `Persistence` ni `DbContext`: solo `IMediator`.
+
+Nota: el documento `ODD_AGENTIC_ARCHITECTURE_MVP.md` asume que `Domain` depende de `Application`. **No es así**: `Domain.csproj` no tiene referencias de proyecto y sus `using` son solo `Domain.*`. La Misión Piloto #1 se redefinió por eso (ver `docs/odd/README.md`).
+
+## Deuda arquitectónica conocida (no corregir sin tarea ODD)
+
+1. **Reglas de negocio en handlers:** la validación de cupo (`Disponibles < 1`) vive en `ValidarReinscripcionCommandHandler` y `ValidarNuevaMateriaCommandHandler`, no en el agregado. Con `Disponibles` nulo la comparación da `false` y la inscripción pasa.
+2. **Entidades construidas desde DTOs con AutoMapper:** los handlers de reinscripción crean `GrupoHorario` a partir de `HorariosValidacionDto`.
+3. **Entidades anémicas:** la mayoría expone setters públicos; solo `Inscripcion`, `Alumno` e `HistorialAcademico` encapsulan colecciones.
+4. **Excepciones de dominio → HTTP 500:** el dominio lanza `InvalidOperationException`/`KeyNotFoundException` y `ErrorHandlerMiddleware` solo traduce `ApiException`/`ValidationException` a 400.
+5. **`Common` referencia `Application` sin usarlo.**
+6. **Sin aislamiento multi-tenant** (ver `/.agents/knowledge/active-tenants.md`).
+7. **23 warnings de compilación** (nulabilidad). Por eso `TreatWarningsAsErrors` no está activo.

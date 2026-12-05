@@ -1,32 +1,28 @@
 ---
 name: frontend-tech-stack
-description: Authorized runtime environments, Angular 22 DI rules (@Service vs @Injectable), Signal Forms, and Error Interceptor invariants.
+description: Runtime, librerías, pruebas y convenciones de inyección reales del frontend Angular 20.
 domain: frontend
 ---
 
-# Overview & Topology
-Defines the authorized runtime, dependency injection standards, reactive form conventions, and state synchronization invariants across all Angular 22 frontend applications and Nx libraries.
+# Stack técnico del frontend
 
-# Specifications & Contracts
+## Runtime y herramientas
 
-## 1. Package Manager & Tools
-- **Manager:** `bun` / `bunx` (MANDATORY). `npm` and `yarn` are FORBIDDEN.
+- **Angular 20** con componentes standalone, `provideZonelessChangeDetection()` y Signals (`signal`, `computed`, `input`, `output`).
+- **TypeScript 5.9**, SSR con `@angular/ssr`.
+- **Gestor de paquetes:** `bun` (`bun.lock`).
+- **Sin Nx:** la organización por contextos es por carpetas (ver `frontend-architecture.md`).
 
-## 2. Dependency Injection & Service Decorators
-- **Singleton Services:** Services in `api/` and `repository/` MUST use `@Service()` decorator.
-- **Scope-Bound Facades:** `@Injectable()` is reserved strictly for non-singleton Facade patterns or scope-bound component providers.
+## Pruebas
 
-## 3. Reactive Forms (Angular 22 Signal Forms)
-- **Signal Forms:** Forms MUST use `@angular/forms/signals` (`form()`, `linkedSignal()`, `formField`, `required`, `minLength`, `min`).
-- **Forbidden:** Obsolete `FormGroup`, `FormControl`, `FormBuilder`, and `ReactiveFormsModule` from `@angular/forms` are STRICTLY FORBIDDEN in presentational components.
+- **Unitarias:** Vitest mediante el builder `@angular/build:unit-test` (`ng test`), con `TestBed` y Angular Testing Library (`@testing-library/angular`, `@testing-library/jest-dom`).
+- **E2E:** Playwright (`e2e/`, `playwright.config.ts`).
+- Ejecución acotada: `bun run test:scoped --scope=frontend --bc=<contexto>`.
 
-## 4. State & Error Handling Strategy
-- **Queries:** Read-only data operations MUST use `httpResource` or direct `api/` services.
-- **Commands & Mutators:** Write operations (`POST`, `PUT`, `DELETE`) MUST pass through Repository services in `repository/`.
-- **Global Error Interceptor:** Non-2xx HTTP errors are handled globally by `HttpErrorInterceptor`. Command Services and Components MUST NOT implement local `try/catch` or error handlers for speculative UI states.
-- **Real-Time Backend State:** Upon successful command execution, Command Services MUST trigger `.reload()` on `httpResource` / state Signals. Speculative optimistic local state mutations are FORBIDDEN.
+## Convenciones
 
-# Invariant Constraints
-
-1. Component change detection relies purely on Signal reactivity. `zone.js` dependencies are FORBIDDEN.
-2. `ChangeDetectionStrategy.OnPush` is omitted on components as zoneless Signal change detection is default in Angular 22.
+1. **Servicios API** (`*-api.ts`): `@Injectable({ providedIn: 'root' })`, inyectan `HttpClient` y `API_URL`.
+2. **Facades** (`*-facade.ts`): `@Injectable()` sin `providedIn`; se proveen en la página que las usa. Exponen Signals de solo lectura.
+3. **Componentes:** `input()`/`output()` en lugar de `@Input`/`@Output`; plantilla y estilos inline o en archivo, sin sufijo `.component`.
+4. **Formularios:** Reactive Forms tipados (`FormGroup`, `FormControl`). Angular 20 no tiene Signal Forms.
+5. **Prohibido** introducir `zone.js` en código nuevo, `NgModule` o dependencias de estado global (NgRx) sin ADR.

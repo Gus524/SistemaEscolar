@@ -1,26 +1,23 @@
 ---
 name: active-tenants
-description: Listing of the 10 active organizational tenants (Fideicomisos) sharing unified domain logic.
+description: Definición de tenant (Institución/plantel), estado actual del aislamiento multi-tenant y reglas que todo cambio debe respetar.
 domain: cross-cutting
 ---
 
-# Tenant Inventory & Migration Priority
+# Tenants del SistemaEscolar
 
-## Primary Pilot System
-- **HospitalCentral:** Primary target for the Strangler Fig migration pattern and initial persistence validation.
+## Qué es un tenant
 
-## Supported Multi-Tenant Systems
-All 11 tenants execute against the same Core Domain models using isolated databases:
-1. `JubiladosSLP` (Jubilados San Luis Potosí)
-2. `DIII` (Fideicomiso D-III-1)
-3. `FA` (Fondo de Ahorro)
-4. `FS` (Fondo de Seguro)
-5. `FIVITE` (Fideicomiso de Vivienda)
-6. `HomologadosSLP` (Personal Homologado San Luis Potosí)
-7. `HomologadosZac` (Personal Homologado Zacatecas)
-8. `JubiladosZac` (Jubilados Zacatecas)
-9. `SITTEZ` (Sindicato Independiente Zacatecas)
-10. `HospitalCentral` (Pilot)
+Un tenant es una **Institución (plantel)**: entidad `Institucion`, llave `IdInst`. El esquema objetivo es **base de datos compartida con columna discriminadora** (ver capítulo 3.2.7 del protocolo de tesis).
 
-## Core Invariant
-- Core Domain models MUST NEVER include `switch(tenantId)` branching. Invariants must accommodate all 10 systems through domain configuration templates (`PlantillaPrestamo`, `Accesorio`).
+## Estado actual (diciembre 2026)
+
+- **No existe aislamiento multi-tenant implementado.** No hay columna `TenantId`, ni `ITenantProvider`, ni `HasQueryFilter` en `ApplicationDbContext`.
+- La institución se llega por relaciones: `Carrera.IdInst`, `Edificio`, `Gestion`. Un alumno pertenece a una institución a través de `HistorialAcademico → PlanEstudios → Carrera → IdInst`.
+- Casi todas las lecturas pasan por **vistas SQL** (`Persistence/Views`, mapeadas con `ToView`). Un filtro global de EF Core no las cubre por sí solo: la vista también debe filtrar o exponer `IdInst`.
+
+## Invariantes vigentes (aplican desde hoy)
+
+1. **Prohibido `IgnoreQueryFilters()`** en cualquier capa. Cuando exista el filtro de tenant, saltarlo expondría datos de otra institución. Ver `/backend/.agents/rules/tenant-isolation-policy.md`.
+2. **Ninguna regla de negocio se ramifica por institución** (`if (idInst == 3)`). Las diferencias entre planteles se modelan con datos o configuración.
+3. Una consulta nueva que devuelva datos de alumnos, docentes o grupos debe poder filtrarse por institución: incluye la relación con `Carrera`/`IdInst` o documenta en `intent.md` por qué no aplica.

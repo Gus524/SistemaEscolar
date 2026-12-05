@@ -1,23 +1,34 @@
 ---
 name: frontend-atomic-design
-description: Screaming Feature directory structure, Container/Presentational separation, sub-features, and SCSS encapsulation. Use when organizing frontend component hierarchies and sub-features.
+description: Separación Container/Presentational, HTML semántico y regla anti-Divitis del frontend. Úsala cuando crees o modifiques componentes, páginas o plantillas HTML.
 ---
 
-# Frontend Atomic Design & Structure Skill
+# Componentes: contenedores, presentacionales y HTML semántico
 
-Rules for Angular 22 Screaming Feature directory structures, Smart Container roots, and presentational Dumb components in `components/`.
+## Cuándo usar esta skill
 
-## When to use this skill
+- Al crear una página (`features/**/pages/`) o un componente presentacional (`shared/ui/`, `features/**/component/`).
+- Al escribir o revisar una plantilla HTML.
 
-- Use this skill when creating new Angular 22 presentational components or smart feature container pages.
-- Use this skill when structuring feature folder trees (`api/`, `repository/`, `models/`, `components/`, `adapters/`).
-- Use this skill when managing sub-feature recursion under `[feature]/[sub-feature]/`.
+## Cómo usarla
 
-## How to use it
+### 1. Reglas
 
-### 1. Technical Rules
+1. **Contenedor (smart):** vive en `pages/`, provee e inyecta facades, lee parámetros de ruta y pasa datos a hijos.
+2. **Presentacional (dumb):** vive en `shared/ui/` o `component/`; solo `input()`, `output()` y `model()`. No inyecta facades, servicios de `core/services` ni `HttpClient`.
+3. **HTML semántico:** usa `main`, `section`, `article`, `header`, `footer`, `nav`, `fieldset`/`legend`, `ul`/`li`, `table` según el significado. `div` solo para agrupar estilos sin significado.
+4. **Anti-Divitis:** nunca más de 3 `<div>` anidados seguidos; `verify:frontend-invariants` lo bloquea.
+5. **Accesibilidad mínima:** cada `input` tiene `label` asociado; botones con texto o `aria-label`.
 
-1. **Feature Root Container:** `[feature-name].ts` at the root of a feature directory is ALWAYS the Smart Container component handling routing and repository integration.
-2. **Dumb Components (`components/`):** Components inside `components/` MUST be purely presentational. Injecting services, repositories, or `HttpClient` inside `components/` is prohibited. Communication occurs strictly via `input()`, `output()`, and `model()`.
-3. **Sub-Feature Recursion:** Large features contain nested sub-features under `[feature]/[sub-feature]/`, each with its own `index.ts` barrel file.
-4. **Barrel Exports:** Every directory level MUST expose an `index.ts` file.
+### 2. Ejemplo
+
+```html
+<!-- ✅ Semántico -->
+<article class="home-layout">
+  <header class="brand-header"><h1>{{ instituto() }}</h1></header>
+  <section class="user-data"><ng-content /></section>
+</article>
+
+<!-- ❌ Divitis -->
+<div><div><div><div>{{ instituto() }}</div></div></div></div>
+```

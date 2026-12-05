@@ -1,23 +1,50 @@
 ---
 name: hexagonal-clean-architecture
-description: Enforces Monolithic Modular layer boundaries, port/adapter isolation, and application response patterns in .NET 10. Use when creating project references, domain ports, infrastructure adapters, or API controllers.
+description: Regla de dependencia, puertos y adaptadores del backend .NET 8 del SistemaEscolar. Úsala cuando agregues referencias entre proyectos, definas puertos en Application, implementes adaptadores en Persistence/Identity o escribas controllers.
 ---
 
-# Hexagonal Clean Architecture Skill
+# Arquitectura hexagonal del backend
 
-Layer boundary linters, port/adapter isolation rules, and application response patterns in C# / .NET 10.
+Topología y deuda actual: `/backend/.agents/knowledge/backend-architecture.md`.
 
-## When to use this skill
+## Cuándo usar esta skill
 
-- Use this skill when verifying layer dependencies between Domain, Application, Infrastructure, and WebAPI projects.
-- Use this skill when defining Port interfaces inside Domain or Application.
-- Use this skill when implementing `Response<T>` wrappers for application use cases.
+- Al decidir en qué proyecto va una clase nueva.
+- Al definir un puerto (interfaz) o su adaptador.
+- Al agregar una referencia de proyecto o un paquete NuGet.
+- Al escribir o revisar un controller.
 
-## How to use it
+## Cómo usarla
 
-### 1. Architectural Invariants
+### 1. Dónde va cada cosa
 
-1. **Core Isolation:** `Domain` and `Application` layers MUST NOT reference infrastructure or third-party packages, except `Microsoft.Extensions.Logging.Abstractions`, `Microsoft.Extensions.DependencyInjection.Abstractions`, and `Mapperly`.
-2. **Ports & Adapters Communication:** All external interactions (Persistence, Messaging, File Storage) MUST occur through Interfaces (Ports) declared inside `Domain` or `Application`.
-3. **Application Flow & Response Handling:** Every Application Command/Query Handler MUST return `Response<T>`. Web API Controllers MUST inherit from `BaseApiController` and unwrap responses using `HandleResult(response)`.
-4. **Bounded Context Isolation:** Circular dependencies between Bounded Context projects are prohibited.
+| Necesito… | Va en… |
+| :--- | :--- |
+| Regla de negocio, invariante, cálculo puro | `Domain` (método del agregado o value object) |
+| Caso de uso (orquestar: cargar, invocar dominio, guardar) | `Application/Features/<Contexto>/Commands|Queries/<Nombre>/` |
+| Puerto hacia fuera (repositorio, servicio externo, usuario actual) | `Application/Interfaces/I<Nombre>.cs` |
+| Consulta de agregado con `Include` | `Application/Specifications/<Contexto>/` |
+| Implementación del puerto con EF Core o SQL | `Persistence/Repository/` (+ `Configuration/`, `Views/`) |
+| Endpoint HTTP | `WebApi/Controllers/v1/<Contexto>Controller.cs` |
+| Registro de dependencias | `ServiceExtensions.cs` de la capa correspondiente |
+
+### 2. Invariantes (las verifican las pruebas de arquitectura)
+
+1. `Domain` no referencia `Application`, `Persistence`, `Identity`, `WebApi`, `Common`, EF Core, MediatR, AutoMapper ni FluentValidation.
+2. `Application` no referencia `Persistence`, `Identity`, `WebApi` ni EF Core.
+3. Los controllers solo dependen de `IMediator`; nunca de `ApplicationDbContext` ni de repositorios.
+4. Los handlers devuelven `Response<T>`; los controllers heredan de `BaseApiController`.
+5. Agregar una referencia de proyecto o un paquete es un cambio arquitectónico: `bun run adr:check` lo marca y exige ADR.
+
+### 3. Ejemplo
+
+```csharp
+// ✅ Controller delgado (adaptador de entrada)
+[HttpPost("inscribirHorario")]
+[Authorize(Roles = "Alumno")]
+public async Task<IActionResult> InscribirHorario([FromBody] ValidarReinscripcionCommand command)
+    => Ok(await mediator.Send(command));
+
+// ❌ Controller que se salta Application
+public IActionResult Get() => Ok(dbContext.Inscripcion.ToList());
+```

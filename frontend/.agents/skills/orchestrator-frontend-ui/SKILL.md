@@ -1,33 +1,30 @@
 ---
 name: orchestrator-frontend-ui
-description: Frontend system design rules for Angular 22 Screaming Feature specs, CQRS Light contracts, and task matrices. Use when the Orchestrator assumes SCOPE: frontend or SCOPE: fullstack.
+description: Guía del orquestador para redactar intent.md y coordinar las fases ODD en tareas de frontend. Úsala cuando el alcance declarado sea frontend o fullstack.
 ---
 
-# Frontend UI System Design Skill
+# Orquestación de tareas de frontend
 
-System design rules and guidelines for the Lead Frontend Architect when producing TypeScript specifications (`design.md`) and task routing matrices (`tasks.md`).
+## Cuándo usar esta skill
 
-## When to use this skill
+- Cuando `spec:init` se ejecutó con `--scope=frontend` o `--scope=fullstack`.
+- En la Fase 1, al redactar `intent.md` para un cambio de frontend.
+- En la Fase 2, al delegar al agente QA/TDD (RED) y al implementador (GREEN) de frontend.
 
-- Use this skill when the developer declares `SCOPE: frontend` or `SCOPE: fullstack`.
-- Use this skill during Phases 1 to 4 when designing Angular 22 feature specifications or CQRS Light contracts.
-- Use this skill when generating task matrices assigned to `frontend-component-implementer`.
+## Cómo usarla
 
-## How to use it
+### 1. `--bc` correcto
 
-### 1. Mandatory `domain_impact` Declaration
+Usa el nombre de la carpeta de `core/services/<contexto>` o de la feature (p. ej. `horario`). `test:scoped --scope=frontend --bc=horario` limita las pruebas a archivos cuya ruta contiene ese nombre.
 
-Every frontend `design.md` artifact MUST include:
-```yaml
-domain_impact:
-  domain_model_changed: false
-  abstractions_changed: true | false
-  target_feature: "<FeatureName>"
-```
+### 2. `intent.md` de frontend
 
-### 2. Task Routing & Local TDD Mandate
+Sigue el contrato de `/.agents/rules/global-orchestration.md`. Para frontend, además:
+- En **Invariantes**, describe el comportamiento visible (qué ve y qué puede hacer el usuario) y el estado esperado de la facade.
+- En **Contratos de frontera**, solo firmas de facades, APIs y endpoints consumidos.
+- En **Skills aplicables**, casi siempre: `angular-signals-reactivity`, `frontend-ui-adapters`, `frontend-atomic-design`, `frontend-testing-strategy`, `ubiquitous-language`.
 
-All task items in `tasks.md` MUST follow the strict routing format:
-`- [ ] [TASK-001] [AGENT: frontend-component-implementer] Task instruction description (Ref: design.md#Anchor)`
+### 3. Delegación en Fase 2
 
-For every component, repository, or adapter specified in `design.md`, include a `### Local TDD Scenarios` subsection detailing business test cases in Given-When-Then format.
+1. `frontend-qa-expert` escribe las pruebas RED (`*.spec.ts`). No toca código de producción.
+2. `frontend-component-implementer` implementa lo mínimo para ponerlas en verde. No toca pruebas.

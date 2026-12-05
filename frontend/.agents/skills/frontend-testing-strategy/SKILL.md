@@ -1,56 +1,47 @@
 ---
 name: frontend-testing-strategy
-description: Angular 22 unit testing strategies for zoneless Signals, ApiServices, Repositories, and Presentational components using Jest and BDD Given-When-Then. Use when writing or executing Angular unit tests.
+description: Pruebas unitarias del frontend con Vitest, TestBed y Angular Testing Library, y su ejecución acotada. Úsala cuando escribas pruebas de frontend en la fase RED o las ejecutes.
 ---
 
-# Frontend Testing Strategy Skill
+# Estrategia de pruebas del frontend
 
-Technical blueprints for executing unit tests on Angular 22 zoneless Signals, `api/` services, `repository/` command services, and presentational components using Jest.
+## Cuándo usar esta skill
 
-## When to use this skill
+- En la Fase 2 (RED) de una tarea con alcance `frontend` o `fullstack`.
+- Al probar facades, adapters o componentes.
 
-- Use this skill when authoring Jest unit tests for Angular 22 Signals, `api/` HTTP services, or `repository/` services.
-- Use this skill when structuring frontend unit tests using the BDD Given-When-Then pattern.
-- Use this skill when executing local frontend TDD chunk verification commands.
+## Cómo usarla
 
-## How to use it
+### 1. Herramientas
 
-### 1. Technical Rules & Blueprints
+- **Vitest** (`describe`, `it`, `expect`, `vi`) importado de `vitest`, ejecutado por `ng test` (builder `@angular/build:unit-test`).
+- **TestBed** con `provideZonelessChangeDetection()`.
+- **Angular Testing Library** (`render`, `screen`) para componentes.
+- Archivos `*.spec.ts` junto al archivo probado.
 
-1. **Test Runner & Framework:** Frontend unit tests MUST use **Jest**. Using Jasmine or Karma is strictly prohibited.
-2. **Given-When-Then Structure:** Every test block (`it` / `test`) MUST organize assertions into Given, When, and Then sections.
-3. **Zoneless Signal Testing:** Test Signals directly without `zone.js` or `fakeAsync`/`tick`.
+### 2. Reglas
+
+1. **Adapters:** pruebas puras sin TestBed (entrada DTO → modelo esperado).
+2. **Facades:** `TestBed` con el `*-api.ts` sustituido por un doble (`{ provide: HorarioApi, useValue: { getAlumnoHorario: vi.fn() } }`).
+3. **Componentes:** se prueba lo que ve el usuario (texto, roles accesibles), no detalles internos.
+4. **Estructura Dado/Cuando/Entonces** con comentarios cortos.
+5. **Ejecución:** solo con `bun run test:scoped --scope=frontend --bc=<contexto>`.
+
+### 3. Ejemplo
 
 ```typescript
-describe('PrestamoRepository', () => {
-  let repo: PrestamoRepository;
-  let apiMock: jest.Mocked<PrestamoApi>;
+import { describe, it, expect } from 'vitest';
+import { carreraAdapter } from './carrera.adapter';
 
-  beforeEach(() => {
-    // Given: Mocked ApiService instance
-    apiMock = { solicitar: jest.fn() } as unknown as jest.Mocked<PrestamoApi>;
-    TestBed.configureTestingModule({
-      providers: [PrestamoRepository, { provide: PrestamoApi, useValue: apiMock }]
-    });
-    repo = TestBed.inject(PrestamoRepository);
-  });
-
-  it('should trigger solicitar mutation', () => {
-    // Given
-    apiMock.solicitar.mockReturnValue(of({ success: true, data: undefined, message: 'OK' }));
-
-    // When
-    repo.solicitar({ rfc: 'ABC123456789', monto: 5000 });
-
-    // Then
-    expect(apiMock.solicitar).toHaveBeenCalledWith({ rfc: 'ABC123456789', monto: 5000 }, undefined);
+describe('carreraAdapter', () => {
+  it('expone la abreviatura y el número de semestres', () => {
+    // Dado
+    const respuesta = { abrCarr: 'ISC', numeroSemestres: 8 };
+    // Cuando
+    const carrera = carreraAdapter(respuesta as never);
+    // Entonces
+    expect(carrera.abreviatura).toBe('ISC');
+    expect(carrera.semestres).toBe(8);
   });
 });
-```
-
-### 2. Test Runner Command
-
-Execute TDD checks exclusively via:
-```bash
-bun run test:scoped --bc=<BC_NAME> --type=<unit|integration|all> --scope=frontend [--coverage]
 ```

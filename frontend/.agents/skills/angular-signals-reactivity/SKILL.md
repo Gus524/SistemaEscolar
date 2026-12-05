@@ -1,23 +1,39 @@
 ---
-name: angular-nx-reactivity
-description: Architectural linters for Angular 22, Nx monorepo boundaries, Screaming Feature topology, and Signal reactivity. Use when building Angular 22 feature structures or checking monorepo boundaries.
+name: angular-signals-reactivity
+description: Reglas de reactividad con Signals, fronteras de carpetas y barriles del frontend Angular 20 sin Nx. Úsala cuando crees o modifiques facades, páginas, servicios API o la estructura de carpetas del frontend.
 ---
 
-# Angular Nx Reactivity Skill
+# Reactividad con Signals y fronteras del frontend
 
-Architectural rules for Angular 22 Nx monorepos, Bounded Context mirroring, screaming feature folder layouts, mandatory barrel exports, and zoneless Signal reactivity.
+Estructura completa: `/frontend/.agents/knowledge/frontend-architecture.md`.
 
-## When to use this skill
+## Cuándo usar esta skill
 
-- Use this skill when scaffolding Angular 22 features or Nx libraries in `libs/[context]/`.
-- Use this skill when auditing folder structures (`api/`, `repository/`, `models/`, `components/`, `adapters/`).
-- Use this skill when enforcing mandatory barrel exports (`index.ts`) across all feature directories.
+- Al crear una facade o una página nueva.
+- Al decidir en qué carpeta va un archivo del frontend.
+- Al escribir imports entre carpetas.
 
-## How to use it
+## Cómo usarla
 
-### 1. Technical Rules
+### 1. Reglas
 
-1. **Bounded Context Mirroring:** Nx libraries in `libs/[context]/` MUST mirror backend Bounded Contexts 1:1.
-2. **Screaming Feature Directory Layout:** Features MUST strictly use sub-folders: `api/`, `repository/`, `models/`, `components/`, `adapters/`. Redundant file suffixes (`.service.ts`, `.container.ts`, `.component.ts`) are forbidden.
-3. **Mandatory Barrel Exports (`index.ts`):** Every feature folder and subfolder MUST expose an `index.ts` barrel file. Deep relative imports bypassing `index.ts` are strictly prohibited.
-4. **CQRS Light Separation:** Read queries may consume `api/` services or `httpResource` directly. Write mutations (`POST`, `PUT`, `DELETE`) MUST pass through a Repository service in `repository/`.
+1. **Estado con Signals:** las facades guardan estado en `signal()` privados (`#horario`) y exponen versiones de solo lectura (`asReadonly()`) o `computed()`.
+2. **Peticiones con `AsyncState`:** `loading` y `error` salen de `core/utils/async-state.util.ts`, no de banderas manuales.
+3. **Flujo de datos:** página (smart) → facade → `*-api.ts` → `HttpClient`. Las páginas no inyectan `HttpClient`.
+4. **Transformaciones en adapters:** la facade convierte la respuesta con una función de `core/adapters/`.
+5. **Barriles obligatorios** en `core/services/*`, `core/models/*`, `core/adapters`, `core/guards`, `core/enums`, `shared/types`.
+6. **Imports entre carpetas por barril:** `@app/core/services/horario`, nunca `@app/core/services/horario/horario-api` desde fuera de esa carpeta.
+
+### 2. Ejemplo
+
+```typescript
+// ✅ Facade: estado privado, lectura pública, carga con AsyncState
+@Injectable()
+export class AlumnoHorarioFacade {
+  private api = inject(HorarioApi);
+  private _async = new AsyncState();
+  #horario = signal<HorarioTableModel[] | null>(null);
+  horario = this.#horario.asReadonly();
+  loading = this._async.loading;
+}
+```
