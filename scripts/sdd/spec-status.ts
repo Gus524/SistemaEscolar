@@ -1,36 +1,31 @@
-import { readActiveSpec, updateActiveSpec } from './spec-init';
+import { PHASE_NAMES, readActiveSpec } from './spec-init';
+
+const NEXT_STEP: Record<number, string> = {
+  0: "bun run context:extract --target=<archivo semilla> --budget=8000 --write  →  bun run phase:advance --from=0 --to=1",
+  1: "explorer-report.md + intent.md → el desarrollador ejecuta 'bun run odd:approve' → bun run phase:advance --from=1 --to=2",
+  2: 'pruebas RED → bun run tdd:red → implementación GREEN → bun run tdd:green → bun run phase:advance --from=2 --to=3',
+  3: 'bun run qa:init-report → auditoría QA (status: PASSED) → bun run phase:advance --from=3 --to=4',
+  4: 'bun run adr:check → ADR si aplica → bun run spec:archive → PR para revisión humana',
+};
 
 function main() {
-  const args = process.argv.slice(2);
-  const setPhaseArg = args.find(a => a.startsWith('--set-phase='))?.split('=')[1];
-
-  let spec = readActiveSpec();
-
+  const spec = readActiveSpec();
   if (!spec) {
-    console.log("NO_ACTIVE_SPEC: No active specification tracking found in .sdd/active_spec.json");
-    process.exit(0);
+    console.log('NO_ACTIVE_SPEC: no hay ninguna spec activa en .sdd/active_spec.json');
+    return;
   }
 
-  if (setPhaseArg) {
-    const newPhase = parseInt(setPhaseArg, 10);
-    if (isNaN(newPhase) || newPhase < 0 || newPhase > 8) {
-      console.error(`ERROR: Invalid phase '${setPhaseArg}'. Phase must be an integer between 0 and 8.`);
-      process.exit(1);
-    }
-    spec = updateActiveSpec({ current_phase: newPhase });
-    console.log(`OK: Phase updated to ${spec!.current_phase} (${spec!.phase_name}) for active spec '${spec!.slug}'`);
-    process.exit(0);
-  }
-
-  console.log(`[ACTIVE SPEC STATUS]`);
-  console.log(`  Slug:          ${spec.slug}`);
-  console.log(`  Scope:         ${spec.scope}`);
-  console.log(`  Phase:         ${spec.current_phase} (${spec.phase_name})`);
-  console.log(`  Design File:   ${spec.design_file}`);
-  console.log(`  Tasks File:    ${spec.tasks_file}`);
-  console.log(`  Artifacts Dir: ${spec.artifacts_dir}`);
-  console.log(`  QA Report:     ${spec.qa_report}`);
-  console.log(`  Updated At:    ${spec.updated_at}`);
+  console.log('[ACTIVE SPEC STATUS]');
+  console.log(`  Slug:         ${spec.slug}`);
+  console.log(`  Alcance:      ${spec.scope}`);
+  console.log(`  Contexto:     ${spec.bc ?? 'N/A'}`);
+  console.log(`  Fase:         ${spec.current_phase} (${PHASE_NAMES[spec.current_phase]})`);
+  console.log(`  Commit base:  ${spec.base_commit ?? 'N/A'}`);
+  console.log(`  Intent:       ${spec.intent_file} ${spec.intent_approval ? `(aprobado ${spec.intent_approval.approved_at})` : '(sin aprobar)'}`);
+  console.log(`  TDD:          RED ${spec.tdd?.red_at ? '✔' : '—'} | GREEN ${spec.tdd?.green_at ? '✔' : '—'} | oráculos: ${Object.keys(spec.tdd?.oracles ?? {}).length}`);
+  console.log(`  QA:           ${spec.qa?.automated ?? '—'}`);
+  console.log(`  Actualizada:  ${spec.updated_at}`);
+  console.log(`  Siguiente:    ${NEXT_STEP[spec.current_phase] ?? '—'}`);
 }
 
 if (import.meta.main) {

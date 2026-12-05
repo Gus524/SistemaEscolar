@@ -30,11 +30,19 @@ La Fase 2 separa a quien define el comportamiento (pruebas) de quien lo implemen
 3. El orquestador ejecuta `bun run tdd:green`: corre `test:scoped`, exige que pase y verifica que las huellas de los oráculos no cambiaron.
 4. Commit: `bun run commit:task --msg="feat|fix(<contexto>): <descripción>" <archivos de producción>`.
 
-## 4. Si una prueba RED está mal
+## 4. Auditoría QA (Fase 3)
+
+El mismo agente QA/TDD del alcance:
+1. Abre `specs/<slug>/reports/qa-report.md` (lo crea `bun run qa:init-report`) y revisa los resultados automáticos.
+2. Audita el diff de la tarea con los puntos de su capa (los lista su definición de agente).
+3. Cambia cada `[PENDIENTE]` por `[PASSED]`, `[FAILED]` o `[N/A]` con una nota breve y pone `status: PASSED` o `status: FAILED`.
+4. Emite el claim-check con `artifact_type: "qa"` y la ruta del reporte.
+
+## 5. Si una prueba RED está mal
 
 El implementador **no la toca**. Reporta `status: FAILURE` explicando por qué la prueba contradice `intent.md`. El orquestador retrocede a RED (el agente QA/TDD corrige la prueba y se vuelve a ejecutar `tdd:red`) o, si el problema es la intención, a la Fase 1.
 
-## 5. Ejecución de pruebas
+## 6. Ejecución de pruebas
 
 Exclusivamente con:
 

@@ -1,21 +1,47 @@
-import { expect, test, describe } from "bun:test";
-import { spawnSync } from "bun";
+import { describe, expect, test } from 'bun:test';
+import { buildTestCommand } from '../test-scoped';
 
-describe("test-scoped CLI", () => {
-  const scriptPath = "scripts/sdd/test-scoped.ts";
-
-  test("should fail and show usage if no arguments provided for backend", () => {
-    const { stdout, stderr, exitCode } = spawnSync(["bun", "run", scriptPath]);
-    expect(exitCode).toBe(1);
-    expect(stderr.toString()).toContain("Usage: bun run test:scoped");
+describe('test-scoped', () => {
+  test('backend unit filtra por contexto en el proyecto de pruebas unitarias real', () => {
+    const cmd = buildTestCommand({ scope: 'backend', type: 'unit', bc: 'Reinscripcion' }, '/repo');
+    expect(cmd.cmd).toBe('dotnet');
+    expect(cmd.args).toEqual([
+      'test',
+      'backend/SistemaEscolarBack/SistemaEscolar.UnitTests/SistemaEscolar.UnitTests.csproj',
+      '-nologo',
+      '--filter',
+      'FullyQualifiedName~.Reinscripcion.',
+    ]);
   });
 
-  test("should succeed (or attempt frontend tests) if --scope=frontend is passed", () => {
-    // Note: We don't want to actually run the full build/test in this unit test if possible,
-    // but we can check if it parses correctly and outputs the starting message.
-    // If frontend directory doesn't have tests configured properly, it might fail,
-    // so we just check for the console log output trace before it actually fails/succeeds.
-    const { stdout, exitCode } = spawnSync(["bun", "run", scriptPath, "--scope=frontend"]);
-    expect(stdout.toString()).toContain("[test-scoped] Running frontend tests for BC 'all'...");
+  test('backend exige --bc salvo para pruebas de arquitectura', () => {
+    expect(() => buildTestCommand({ scope: 'backend', type: 'unit' })).toThrow('--bc=<Contexto> es obligatorio');
+    expect(buildTestCommand({ scope: 'backend', type: 'architecture' }).args[1]).toContain('SistemaEscolar.ArchitectureTests');
+  });
+
+  test('integration y all usan el proyecto y la solución reales', () => {
+    expect(buildTestCommand({ scope: 'backend', type: 'integration', bc: 'Auth' }).args[1]).toContain('SistemaEscolar.IntegrationTests');
+    expect(buildTestCommand({ scope: 'backend', type: 'all', bc: 'Auth' }).args[1]).toBe('backend/SistemaEscolarBack/SistemaEscolarBack.sln');
+  });
+
+  test('frontend usa ng test sin Nx y acota por carpeta de contexto', () => {
+    const cmd = buildTestCommand({ scope: 'frontend', type: 'unit', bc: 'horario' }, '/repo');
+    expect(cmd.cmd).toBe('bunx');
+    expect(cmd.args).toEqual(['ng', 'test', '--watch=false', '--include=src/app/**/horario/**/*.spec.ts']);
+    expect(cmd.cwd).toBe('/repo/frontend/SistemaEscolarFront');
+  });
+
+  test('rechaza un --bc con caracteres peligrosos', () => {
+    expect(() => buildTestCommand({ scope: 'backend', type: 'unit', bc: 'X;rm' })).toThrow('--bc inválido');
+  });
+
+  test('CLI: sin --bc falla con uso; --dry-run imprime el comando sin ejecutarlo', () => {
+    const noBc = Bun.spawnSync(['bun', 'run', 'scripts/sdd/test-scoped.ts']);
+    expect(noBc.exitCode).toBe(1);
+    expect(noBc.stderr.toString()).toContain('Uso: bun run test:scoped');
+
+    const dry = Bun.spawnSync(['bun', 'run', 'scripts/sdd/test-scoped.ts', '--bc=Inicio', '--dry-run']);
+    expect(dry.exitCode).toBe(0);
+    expect(dry.stdout.toString()).toContain('(dry-run) dotnet test');
   });
 });

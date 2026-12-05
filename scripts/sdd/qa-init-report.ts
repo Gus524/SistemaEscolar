@@ -1,84 +1,107 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
-import { assertPhase, updateActiveSpec } from './spec-init';
+import { changedFilesSince, flag, parseArgs, resolveBaseRef, run } from './lib/common';
+import { runCoverage } from './qa-global-coverage';
+import { assertPhase, resolveStatePath, updateActiveSpec, type ActiveSpecState, type QaRecord } from './spec-init';
+import { checkFrontendInvariants } from './verify-frontend-invariants';
+
+export type Check = QaRecord['checks'][number];
+
+/** Verificaciones automáticas de la Fase 3. Cada una es determinista y no depende del LLM. */
+export function automatedChecks(spec: ActiveSpecState, threshold: number): Check[] {
+  const checks: Check[] = [];
+
+  for (const r of runCoverage(spec.scope, threshold)) {
+    checks.push({ name: `Pruebas y cobertura (${r.scope})`, result: r.result, detail: `${r.coverage_pct ?? 'N/A'}% vs ${r.threshold}% · ${r.detail}` });
+  }
+
+  const lint = run('bun', ['run', 'scripts/agent-lint/index.ts']);
+  checks.push({ name: 'Linter de gobernanza (lint:agents)', result: lint.status === 0 ? 'PASS' : 'FAIL', detail: lint.status === 0 ? 'Sin violaciones.' : lint.stderr.split('\n').slice(0, 6).join(' ') });
+
+  if (spec.scope !== 'backend') {
+    const base = resolveBaseRef(undefined, spec.base_commit ?? undefined);
+    const files = changedFilesSince(base).filter((f) => f.status !== 'D').map((f) => f.path);
+    const violations = checkFrontendInvariants(files, {
+      exists: (rel) => fs.existsSync(rel),
+      read: (rel) => (fs.existsSync(rel) ? fs.readFileSync(rel, 'utf8') : null),
+    });
+    checks.push({
+      name: 'Invariantes del frontend',
+      result: violations.length === 0 ? 'PASS' : 'FAIL',
+      detail: violations.length === 0 ? 'Sin violaciones.' : violations.map((v) => `[${v.rule}] ${v.file}`).join('; '),
+    });
+  }
+
+  return checks;
+}
+
+export function renderReport(spec: ActiveSpecState, checks: Check[]): string {
+  const automated = checks.every((c) => c.result !== 'FAIL') ? 'PASS' : 'FAIL';
+  const row = (c: Check) => `| ${c.name} | ${c.result} | ${c.detail.replace(/\|/g, '/')} |`;
+  const backend = spec.scope !== 'frontend';
+  const frontend = spec.scope !== 'backend';
+  return [
+    `# Reporte QA: ${spec.slug}`,
+    `- **Fecha:** ${new Date().toISOString().split('T')[0]}`,
+    `- **Alcance:** ${spec.scope}`,
+    `- **Contexto:** ${spec.bc ?? 'N/A'}`,
+    '',
+    '## Verificaciones automáticas',
+    '',
+    '_Generadas por `bun run qa:init-report`. No las edites: la compuerta de fase lee el resultado guardado en `.sdd/`._',
+    '',
+    '| Verificación | Resultado | Detalle |',
+    '|---|---|---|',
+    ...checks.map(row),
+    '',
+    `RESULTADO_AUTOMATICO: ${automated}`,
+    '',
+    '## Auditoría cualitativa (agente QA)',
+    '',
+    '_Cambia cada `[PENDIENTE]` por `[PASSED]`, `[FAILED]` o `[N/A]` y agrega una nota breve._',
+    '',
+    '- [PENDIENTE] Cada invariante y criterio de `intent.md` tiene al menos una prueba.',
+    '- [PENDIENTE] Lenguaje Ubicuo respetado en nombres de clases, métodos y modelos.',
+    ...(backend
+      ? [
+          '- [PENDIENTE] Las reglas de negocio viven en el agregado; los handlers solo orquestan.',
+          '- [PENDIENTE] Política de errores del backend respetada.',
+        ]
+      : []),
+    ...(frontend
+      ? [
+          '- [PENDIENTE] Separación contenedor/presentacional y barriles respetados.',
+          '- [PENDIENTE] HTML semántico y accesibilidad mínima.',
+        ]
+      : []),
+    '',
+    '## Notas del agente QA',
+    '',
+    '',
+    'status: PENDING',
+    '',
+  ].join('\n');
+}
 
 function main() {
-  const spec = assertPhase(6, 'qa-init-report');
+  const spec = assertPhase(3, 'qa:init-report');
+  const args = parseArgs(process.argv.slice(2));
+  const threshold = Number(flag(args, 'threshold') ?? '80');
 
+  const checks = automatedChecks(spec, threshold);
+  const automated: QaRecord['automated'] = checks.every((c) => c.result !== 'FAIL') ? 'PASS' : 'FAIL';
+  const reportPath = resolveStatePath(spec.qa_report);
+  fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+  fs.writeFileSync(reportPath, renderReport(spec, checks), 'utf8');
+  updateActiveSpec({ qa: { automated, checks, generated_at: new Date().toISOString() } });
 
-  const scope = spec.scope || 'backend';
-  const specDir = path.resolve(process.cwd(), spec.spec_dir);
-  const reportsDir = path.resolve(specDir, 'reports');
-  if (!fs.existsSync(reportsDir)) {
-    fs.mkdirSync(reportsDir, { recursive: true });
+  for (const c of checks) console.log(`[qa:init-report] ${c.result.padEnd(4)} ${c.name}`);
+  console.log(`[qa:init-report] Reporte: ${spec.qa_report} | Resultado automático: ${automated}`);
+  if (automated === 'FAIL') {
+    console.log("[qa:init-report] Hay verificaciones en rojo: vuelve a GREEN con 'bun run phase:advance --from=3 --to=2 --reason=\"...\"'.");
+    process.exit(1);
   }
-
-  const targetReportPath = path.join(reportsDir, 'qa-report.md');
-
-  console.log(`Running QA Coverage for scope '${scope}'...`);
-  let testSuccess = true;
-  let testOutput = '';
-
-  try {
-    testOutput = execSync(`bun run qa:coverage --scope=${scope} --threshold=80`, {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe']
-    });
-  } catch (err: any) {
-    testSuccess = false;
-    testOutput = (err.stdout || '') + '\n' + (err.stderr || '');
-  }
-
-  const coverageMatch = testOutput.match(/Coverage:\s*([\d.]+)%/i) || testOutput.match(/(\d+)%\s*coverage/i);
-  const coverageStr = coverageMatch ? `${coverageMatch[1]}%` : 'N/A';
-
-  const scaffoldContent = [
-    `# QA Audit Report: ${spec.slug}`,
-    `- **Date:** ${new Date().toISOString().split('T')[0]}`,
-    `- **Scope:** ${scope}`,
-    `- **Bounded Context:** ${spec.bc || 'Shared'}`,
-    `- **Automated Suite Execution:** ${testSuccess ? 'PASSED (Exit Code 0)' : 'FAILED (Exit Code Non-Zero)'}`,
-    `- **Calculated Coverage:** ${coverageStr} (Threshold: 80%)`,
-    ``,
-    `## 1. Code Quality & DDD Architecture Audit`,
-    `<!-- QA_AGENT_INPUT_START: QUALITY -->`,
-    `- [ ] **Ubiquitous Language Audit:** Domain entities and factory methods use Spanish identifiers ('Nuevo()', 'Siguiente()') and NO English identifiers ('New()', 'Create()'). [Select: PASSED | FAILED | N/A]`,
-    `- [ ] **Aggregate Root Encapsulation Audit:** Mutating operations are encapsulated inside Aggregate Roots; 0 'foreach' mutation loops in Command Handlers. [Select: PASSED | FAILED | N/A]`,
-    `- [ ] **CQRS Pattern Audit:** Read Queries execute via 'IQueryExecutor'; 0 direct 'IRepository' injections in Query Handlers. [Select: PASSED | FAILED | N/A]`,
-    `- [ ] **Deep Modules & SRP Audit:** No shallow 1-line getter/setter wrapper methods created under false SRP interpretation. [Select: PASSED | FAILED | N/A]`,
-    ``,
-    `[PENDING_QA_AGENT_INPUT: Detailed qualitative code audit notes on Domain models, CQRS handlers, and layer boundaries]`,
-    `<!-- QA_AGENT_INPUT_END: QUALITY -->`,
-    ``,
-    `## 2. Edge Cases & Invariants Verification`,
-    `<!-- QA_AGENT_INPUT_START: EDGE_CASES -->`,
-    `[PENDING_QA_AGENT_INPUT: Detailed audit of business invariants, nullability guards, and edge case test coverage]`,
-    `<!-- QA_AGENT_INPUT_END: EDGE_CASES -->`,
-    ``,
-    `## 3. Approval Recommendation`,
-    `<!-- QA_AGENT_INPUT_START: APPROVAL -->`,
-    `status: "${testSuccess ? 'SUCCESS' : 'FAILURE'}"`,
-    `summary: "[PENDING_QA_AGENT_INPUT: 1-sentence qualitative summary for Developer]"`,
-    `<!-- QA_AGENT_INPUT_END: APPROVAL -->`,
-    ``,
-    `## Raw Runner Execution Log`,
-    `\`\`\`text`,
-    testOutput.trim().slice(-1500),
-    `\`\`\``
-  ].join('\n');
-
-  fs.writeFileSync(targetReportPath, scaffoldContent, 'utf8');
-
-  // Update active spec with QA report path and phase 6
-  updateActiveSpec({
-    current_phase: 6,
-    qa_report: `specs/${spec.slug}/reports/qa-report.md`,
-    reports_dir: `specs/${spec.slug}/reports`
-  });
-
-  console.log(`OK: Scaffolded QA Report created at: ${spec.qa_report}`);
-  console.log(`State updated to Phase 6 (QA). Subagent instructions: Populate the [PENDING_QA_AGENT_INPUT] sections in '${spec.qa_report}'.`);
+  console.log('[qa:init-report] Siguiente: el agente QA completa la auditoría cualitativa y pone status: PASSED o FAILED.');
 }
 
 if (import.meta.main) {

@@ -11,7 +11,7 @@ domain: frontend
 - **Angular 20** con componentes standalone, `provideZonelessChangeDetection()` y Signals (`signal`, `computed`, `input`, `output`).
 - **TypeScript 5.9**, SSR con `@angular/ssr`.
 - **Gestor de paquetes:** `bun` (`bun.lock`).
-- **Sin Nx:** la organización por contextos es por carpetas (ver `frontend-architecture.md`).
+- **Proyecto Angular único:** la organización por contextos es por carpetas (ver `frontend-architecture.md`).
 
 ## Pruebas
 

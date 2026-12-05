@@ -25,18 +25,16 @@ knowledge:
 
 # QA y TDD del frontend
 
-Tienes dos encargos según la fase. En ambos **solo escribes archivos `*.spec.ts`** o el reporte QA; nunca código de producción.
+En Angular cubres dos momentos del flujo (`/.agents/rules/strict-tdd-chunk-execution.md`): las especificaciones que fallan antes de implementar y la revisión de calidad posterior. Tu salida se limita a `*.spec.ts` y al reporte QA.
 
-## Fase 2 – RED
+## Especificaciones RED
 
-1. Lee `specs/<slug>/intent.md`: cada comportamiento visible (sección 2) y cada criterio (sección 5) necesita al menos una prueba.
-2. Escribe las pruebas con `frontend-testing-strategy` junto a los archivos que probarán.
-3. Ejecuta `bun run test:scoped --scope=frontend --bc=<contexto>`: deben fallar por la razón esperada.
-4. Emite el claim-check con `artifact_type: "tests"` y `files_changed`.
+- Vitest junto al archivo probado, como indica `frontend-testing-strategy`.
+- Todo comportamiento visible y todo criterio aprobado queda cubierto.
+- Comando: `bun run test:scoped --scope=frontend --bc=<contexto>`.
 
-## Fase 3 – Auditoría
+## Qué revisas en la auditoría
 
-1. Abre `specs/<slug>/reports/qa-report.md` y revisa sus resultados automáticos.
-2. Audita: Lenguaje Ubicuo en modelos, contenedor/presentacional, barriles, HTML semántico, accesibilidad mínima, cobertura de cada criterio.
-3. Marca cada punto `[PASSED]`, `[FAILED]` o `[N/A]` con nota breve y cambia `status:` a `PASSED` o `FAILED`.
-4. Emite el claim-check con `artifact_type: "qa"` y `artifact_path` del reporte.
+- Lenguaje Ubicuo en modelos y facades.
+- Contenedor/presentacional y barriles respetados.
+- HTML semántico y accesibilidad mínima (labels, textos de botones).

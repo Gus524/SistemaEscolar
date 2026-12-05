@@ -8,7 +8,7 @@ domain: cross-cutting
 
 Detalle por capa:
 - **Backend (.NET 8 / C# 12):** `/backend/.agents/knowledge/backend-tech-stack.md`
-- **Frontend (Angular 20, sin Nx):** `/frontend/.agents/knowledge/frontend-tech-stack.md`
+- **Frontend (Angular 20, organizado por carpetas):** `/frontend/.agents/knowledge/frontend-tech-stack.md`
 
 ## Invariantes globales
 

@@ -48,6 +48,7 @@ export function tokenizeText(text: string): string[] {
   return text
     .replace(/^---\r?\n([\s\S]*?)\r?\n---/g, '') // ignore YAML frontmatter
     .replace(/```[\s\S]*?```/g, '') // ignore code block internals
+    .replace(/`[^`\n]*`/g, ' ') // ignore inline code (paths and commands are references, not prose)
     .replace(/^#+.*$/gm, '') // ignore markdown headers
     // Ignore standard protocol boilerplate lines
     .replace(/emit the canonical claim check payload conforming strictly to.*/gi, '')

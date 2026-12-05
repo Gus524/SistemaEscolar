@@ -1,6 +1,6 @@
 ---
 name: angular-signals-reactivity
-description: Reglas de reactividad con Signals, fronteras de carpetas y barriles del frontend Angular 20 sin Nx. Úsala cuando crees o modifiques facades, páginas, servicios API o la estructura de carpetas del frontend.
+description: Reglas de reactividad con Signals, fronteras de carpetas y barriles del frontend Angular 20 organizado por carpetas. Úsala cuando crees o modifiques facades, páginas, servicios API o la estructura de carpetas del frontend.
 ---
 
 # Reactividad con Signals y fronteras del frontend
@@ -21,8 +21,7 @@ Estructura completa: `/frontend/.agents/knowledge/frontend-architecture.md`.
 2. **Peticiones con `AsyncState`:** `loading` y `error` salen de `core/utils/async-state.util.ts`, no de banderas manuales.
 3. **Flujo de datos:** página (smart) → facade → `*-api.ts` → `HttpClient`. Las páginas no inyectan `HttpClient`.
 4. **Transformaciones en adapters:** la facade convierte la respuesta con una función de `core/adapters/`.
-5. **Barriles obligatorios** en `core/services/*`, `core/models/*`, `core/adapters`, `core/guards`, `core/enums`, `shared/types`.
-6. **Imports entre carpetas por barril:** `@app/core/services/horario`, nunca `@app/core/services/horario/horario-api` desde fuera de esa carpeta.
+5. **Barriles e imports:** aplica las reglas de frontera de `frontend-architecture.md` (sección "Reglas de frontera"); `verify:frontend-invariants` las comprueba.
 
 ### 2. Ejemplo
 

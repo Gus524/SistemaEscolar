@@ -1,92 +1,128 @@
 import fs from 'node:fs';
-import path from 'node:path';
-import { readActiveSpec, updateActiveSpec } from './spec-init';
-import { execSync } from 'node:child_process';
+import { flag, parseArgs, sha256File } from './lib/common';
+import { LAST_PHASE, PHASE_NAMES, readActiveSpec, resolveStatePath, writeActiveSpec, type ActiveSpecState } from './spec-init';
+import { verifyArtifactFile } from './verify-artifact';
 
-function main() {
-  const args = process.argv.slice(2);
-  const fromArg = args.find(a => a.startsWith('--from='))?.split('=')[1];
-  const toArg = args.find(a => a.startsWith('--to='))?.split('=')[1];
-  const selectionArg = args.find(a => a.startsWith('--user-selection='))?.split('=')[1];
-
-  if (!fromArg || !toArg) {
-    console.error("Usage: bun run phase:advance --from=<N> --to=<N+1> [--user-selection=\"1. Proceed\"]");
-    process.exit(1);
-  }
-
-  const fromPhase = parseInt(fromArg, 10);
-  const toPhase = parseInt(toArg, 10);
-
-  if (toPhase !== fromPhase + 1) {
-    console.error(`[GOVERNANCE BREACH] phase:advance failed: Cannot skip phases (${fromPhase} -> ${toPhase}). Must advance exactly 1 phase at a time.`);
-    process.exit(1);
-  }
-
-  const activeSpec = readActiveSpec();
-  if (!activeSpec) {
-    console.error("[GOVERNANCE ERROR] phase:advance failed: No active spec found in .sdd/active_spec.json.");
-    process.exit(1);
-  }
-
-  if (activeSpec.current_phase !== fromPhase) {
-    console.error(`[GOVERNANCE BREACH] phase:advance failed: Spec is currently at Phase ${activeSpec.current_phase} (${activeSpec.phase_name}), but --from=${fromPhase} was passed.`);
-    process.exit(1);
-  }
-
-  // Mandatory ask_question user confirmation check for phases 1..7
-  if (fromPhase >= 1 && fromPhase <= 7 && !selectionArg) {
-    console.error(`[GOVERNANCE BREACH] phase:advance failed: Advancing from Phase ${fromPhase} to ${toPhase} REQUIRES developer confirmation via ask_question.`);
-    console.error(`Please pass --user-selection="<selected-option-text>".`);
-    process.exit(1);
-  }
-
-  // Phase-specific automated artifact verifications before advancing
-  if (fromPhase === 1 && toPhase === 2) {
-    console.log("[PHASE GATE] Validating explorer report artifact before Phase 2 Trade-Offs...");
-    const explorerReportPath = path.resolve(process.cwd(), activeSpec.explorer_report);
-    if (!fs.existsSync(explorerReportPath)) {
-      console.error(`[PHASE GATE ERROR] Cannot advance to Phase 2: Explorer report '${activeSpec.explorer_report}' was not found.`);
-      process.exit(1);
-    }
-  }
-
-  if (fromPhase === 4 && toPhase === 5) {
-    console.log("[PHASE GATE] Validating design spec artifact before Phase 5 Chunks...");
-    try {
-      execSync(`bun run verify:artifact design`, { stdio: 'inherit' });
-    } catch (err) {
-      console.error(`[PHASE GATE ERROR] Cannot advance to Phase 5: 'verify:artifact design' failed.`);
-      process.exit(1);
-    }
-  }
-
-  if (fromPhase === 5 && toPhase === 6) {
-    console.log("[PHASE GATE] Validating task chunk execution manifests before Phase 6 QA...");
-    const manifestsDirPath = path.resolve(process.cwd(), activeSpec.manifests_dir);
-    if (!fs.existsSync(manifestsDirPath) || fs.readdirSync(manifestsDirPath).length === 0) {
-      console.error(`[PHASE GATE ERROR] Cannot advance to Phase 6: No chunk manifests found in '${activeSpec.manifests_dir}'.`);
-      process.exit(1);
-    }
-  }
-
-  if (fromPhase === 6 && toPhase === 7) {
-    console.log("[PHASE GATE] Running mandatory QA Report verification...");
-    try {
-      execSync(`bun run verify:artifact qa`, { stdio: 'inherit' });
-    } catch (err) {
-      console.error(`[PHASE GATE ERROR] Cannot advance to Phase 7: 'verify:artifact qa' failed.`);
-      process.exit(1);
-    }
-  }
-
-  const updated = updateActiveSpec({
-    current_phase: toPhase,
-    phase_confirmed: true,
-    confirmed_phase: fromPhase,
-    last_user_selection: selectionArg
-  });
-
-  console.log(`[OK] SDD State Machine Advanced: Phase ${fromPhase} -> Phase ${toPhase} (${updated?.phase_name}). User Selection: '${selectionArg || 'N/A'}' recorded.`);
+export interface GateResult {
+  ok: boolean;
+  errors: string[];
 }
 
-main();
+/** Oráculos (pruebas RED) cuya huella ya no coincide o que desaparecieron. */
+export function alteredOracles(oracles: Record<string, string>): string[] {
+  return Object.entries(oracles)
+    .filter(([file, hash]) => sha256File(file) !== hash)
+    .map(([file]) => file);
+}
+
+/** Verifica la compuerta para pasar de `from` a `from + 1`. */
+export function checkGate(spec: ActiveSpecState, from: number): GateResult {
+  const errors: string[] = [];
+  switch (from) {
+    case 0:
+      if (!fs.existsSync(resolveStatePath(spec.context_file))) {
+        errors.push(`Falta ${spec.context_file}. Ejecuta 'bun run context:extract --target=<archivo semilla> --write'.`);
+      }
+      break;
+    case 1: {
+      for (const alias of ['explorer', 'intent'] as const) {
+        const result = verifyArtifactFile(alias);
+        if (!result.valid) errors.push(result.error!);
+      }
+      const approval = spec.intent_approval;
+      const current = sha256File(resolveStatePath(spec.intent_file));
+      if (!approval) {
+        errors.push("Falta la aprobación humana 1: el desarrollador debe ejecutar 'bun run odd:approve' en su terminal.");
+      } else if (approval.sha256 !== current) {
+        errors.push('intent.md cambió después de aprobarse. El desarrollador debe revisarlo y ejecutar de nuevo \'bun run odd:approve\'.');
+      }
+      break;
+    }
+    case 2: {
+      const tdd = spec.tdd;
+      if (!tdd?.red_at) errors.push("No hay fase RED registrada. Ejecuta 'bun run tdd:red'.");
+      if (!tdd?.green_at) errors.push("No hay fase GREEN registrada. Ejecuta 'bun run tdd:green'.");
+      if (tdd) {
+        const altered = alteredOracles(tdd.oracles);
+        if (altered.length > 0) errors.push(`Oráculos de prueba modificados después de RED: ${altered.join(', ')}`);
+      }
+      break;
+    }
+    case 3: {
+      if (spec.qa?.automated !== 'PASS') {
+        errors.push("Las verificaciones automáticas de la Fase 3 no están en verde. Ejecuta 'bun run qa:init-report'.");
+      }
+      const report = verifyArtifactFile('qa');
+      if (!report.valid) errors.push(report.error!);
+      break;
+    }
+    default:
+      errors.push(`La Fase ${from} es la última: la tarea se cierra con 'bun run spec:archive'.`);
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+/** Limpia los registros que pierden validez al volver a una fase anterior. */
+export function rewindState(spec: ActiveSpecState, to: number): ActiveSpecState {
+  const next = { ...spec };
+  if (to <= 3) delete next.qa;
+  if (to <= 2 && next.tdd) next.tdd = { ...next.tdd, green_at: undefined };
+  if (to <= 1) {
+    delete next.tdd;
+    delete next.intent_approval;
+  }
+  return next;
+}
+
+function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const from = Number(flag(args, 'from'));
+  const to = Number(flag(args, 'to'));
+  const reason = flag(args, 'reason');
+
+  if (!Number.isInteger(from) || !Number.isInteger(to)) {
+    console.error('Uso: bun run phase:advance --from=<N> --to=<N+1>   |   retroceso: --from=<N> --to=<M<N> --reason="<motivo>"');
+    process.exit(1);
+  }
+
+  const spec = readActiveSpec();
+  if (!spec) {
+    console.error('[GOBERNANZA] phase:advance: no hay spec activa.');
+    process.exit(1);
+  }
+  if (spec.current_phase !== from) {
+    console.error(`[GOBERNANZA] phase:advance: la spec está en la Fase ${spec.current_phase} (${spec.phase_name}), no en la ${from}.`);
+    process.exit(1);
+  }
+
+  const history = [...(spec.history ?? []), { at: new Date().toISOString(), from, to, reason }];
+
+  if (to < from) {
+    if (!reason || reason.trim().length < 10) {
+      console.error('[GOBERNANZA] phase:advance: un retroceso requiere --reason="<motivo de al menos 10 caracteres>".');
+      process.exit(1);
+    }
+    const updated = writeActiveSpec({ ...rewindState(spec, to), current_phase: to, history });
+    console.log(`[OK] Retroceso: Fase ${from} -> Fase ${to} (${updated.phase_name}). Motivo: ${reason}`);
+    return;
+  }
+
+  if (to !== from + 1 || to > LAST_PHASE) {
+    console.error(`[GOBERNANZA] phase:advance: no se pueden saltar fases (${from} -> ${to}). Avanza de una en una hasta la ${LAST_PHASE}.`);
+    process.exit(1);
+  }
+
+  const gate = checkGate(spec, from);
+  if (!gate.ok) {
+    console.error(`[COMPUERTA] No se puede pasar de la Fase ${from} a la ${to} (${PHASE_NAMES[to]}):`);
+    for (const error of gate.errors) console.error(`  - ${error}`);
+    process.exit(1);
+  }
+
+  const updated = writeActiveSpec({ ...spec, current_phase: to, history });
+  console.log(`[OK] Fase ${from} -> Fase ${to} (${updated.phase_name}).`);
+}
+
+if (import.meta.main) {
+  main();
+}

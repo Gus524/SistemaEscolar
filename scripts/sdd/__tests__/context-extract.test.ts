@@ -1,9 +1,11 @@
 import { expect, test, describe, beforeAll, afterAll } from "bun:test";
 import { spawnSync } from "bun";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 describe("context-extract CLI", () => {
-  const dummyFilePath = "/tmp/context-extract-dummy.md";
+  const dummyFilePath = path.join(os.tmpdir(), "context-extract-dummy.md");
 
   beforeAll(() => {
     const dummyContent = `# Introducción
@@ -28,7 +30,7 @@ Fin.
   });
 
   test("should extract a section by exact header match", () => {
-    const proc = spawnSync(["bun", "run", "scripts/context-extract.ts", dummyFilePath, "Sección 1"]);
+    const proc = spawnSync(["bun", "run", "scripts/sdd/context-extract.ts", dummyFilePath, "Sección 1"]);
     const output = proc.stdout.toString();
     expect(proc.exitCode).toBe(0);
     expect(output).toContain("## Sección 1");
@@ -38,7 +40,7 @@ Fin.
   });
 
   test("should extract a section by partial match (case-insensitive)", () => {
-    const proc = spawnSync(["bun", "run", "scripts/context-extract.ts", dummyFilePath, "sección 2"]);
+    const proc = spawnSync(["bun", "run", "scripts/sdd/context-extract.ts", dummyFilePath, "sección 2"]);
     const output = proc.stdout.toString();
     expect(proc.exitCode).toBe(0);
     expect(output).toContain("## Sección 2");
@@ -47,19 +49,19 @@ Fin.
   });
 
   test("should fail if not enough arguments", () => {
-    const proc = spawnSync(["bun", "run", "scripts/context-extract.ts"]);
+    const proc = spawnSync(["bun", "run", "scripts/sdd/context-extract.ts"]);
     expect(proc.exitCode).toBe(1);
     expect(proc.stderr.toString()).toContain("Usage: bun run");
   });
 
   test("should fail if file does not exist", () => {
-    const proc = spawnSync(["bun", "run", "scripts/context-extract.ts", "/tmp/non-existent-file.md", "Section"]);
+    const proc = spawnSync(["bun", "run", "scripts/sdd/context-extract.ts", "/tmp/non-existent-file.md", "Section"]);
     expect(proc.exitCode).toBe(1);
     expect(proc.stderr.toString()).toContain("ERROR: File does not exist");
   });
 
   test("should fail if section not found", () => {
-    const proc = spawnSync(["bun", "run", "scripts/context-extract.ts", dummyFilePath, "Sección Mágica"]);
+    const proc = spawnSync(["bun", "run", "scripts/sdd/context-extract.ts", dummyFilePath, "Sección Mágica"]);
     expect(proc.exitCode).toBe(1);
     expect(proc.stderr.toString()).toContain("ERROR: Section matching 'Sección Mágica' not found");
   });

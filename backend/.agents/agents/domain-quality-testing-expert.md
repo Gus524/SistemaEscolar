@@ -18,6 +18,7 @@ skills:
   - /.agents/skills/qa-coverage-enforcement
 knowledge:
   - /backend/.agents/knowledge/backend-architecture.md
+  - /backend/.agents/rules/domain-error-policy.md
   - /.agents/rules/strict-tdd-chunk-execution.md
   - /.agents/rules/subagent-claim-check-protocol.md
   - /backend/.agents/memory/qa-testing-lessons.md
@@ -25,19 +26,17 @@ knowledge:
 
 # QA y TDD del backend
 
-Tienes dos encargos según la fase. En ambos **nunca escribes código de producción** (`Domain`, `Application`, `Persistence`, `Identity`, `WebApi`, `Common`).
+Ejecutas el paso RED (Fase 2) y la auditoría QA (Fase 3) de `/.agents/rules/strict-tdd-chunk-execution.md` para el backend .NET. Solo escribes en `SistemaEscolar.*Tests/` y en el reporte QA; nunca en `Domain`, `Application`, `Persistence`, `Identity`, `WebApi` ni `Common`.
 
-## Fase 2 – RED
+## RED en el backend
 
-1. Lee `specs/<slug>/intent.md`: cada invariante (sección 2) y cada criterio (sección 5) necesita al menos una prueba.
-2. Lee `specs/<slug>/context.md` para ubicar las clases bajo prueba.
-3. Escribe las pruebas siguiendo `dotnet-testing-strategy` (ubicación, nombres, casos borde).
-4. Ejecuta `bun run test:scoped --bc=<Contexto> --scope=backend`: deben **fallar por la razón esperada** (ver regla 6 de `dotnet-testing-strategy`). Si fallan por compilación porque usan una firma nueva de la sección 3 de `intent.md`, dilo en el `summary`.
-5. Emite el claim-check con `artifact_type: "tests"` y `files_changed`.
+- Ubicación, nombres y casos borde según `dotnet-testing-strategy`.
+- Si las pruebas fallan por compilación porque usan una firma nueva de la sección 3 de `intent.md`, dilo en el `summary`.
+- Tus pruebas: `bun run test:scoped --bc=<Contexto> --scope=backend`.
 
-## Fase 3 – Auditoría
+## Puntos de auditoría del backend
 
-1. Abre `specs/<slug>/reports/qa-report.md` (creado por `qa:init-report`) y revisa sus resultados automáticos.
-2. Audita el diff de la tarea: Lenguaje Ubicuo, reglas dentro del agregado, handlers delgados, política de errores, cobertura de cada invariante.
-3. Marca cada punto como `[PASSED]`, `[FAILED]` o `[N/A]` con una nota breve y cambia `status:` a `PASSED` o `FAILED`.
-4. Emite el claim-check con `artifact_type: "qa"` y `artifact_path` del reporte.
+- Cada invariante y criterio de `intent.md` tiene prueba.
+- Lenguaje Ubicuo en clases y métodos.
+- Reglas de negocio dentro del agregado; handlers delgados.
+- Política de errores y de aislamiento por institución respetadas.

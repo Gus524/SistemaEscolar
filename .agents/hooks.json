@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun run ../scripts/sdd/hooks/pre-tool-command-check.ts",
+            "command": "bun run scripts/sdd/hooks/pre-tool-command-check.ts",
             "timeout": 10
           }
         ]

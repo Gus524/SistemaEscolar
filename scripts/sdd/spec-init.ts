@@ -1,158 +1,167 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { flag, git, parseArgs, stateRoot } from './lib/common';
+
+export const PHASE_NAMES: Record<number, string> = {
+  0: 'Intake y pre-inferencia',
+  1: 'Exploración e intención',
+  2: 'TDD asimétrico',
+  3: 'Gobernanza y QA',
+  4: 'Memoria, ADR y cierre',
+};
+
+export const LAST_PHASE = 4;
+export const SCOPES = ['backend', 'frontend', 'fullstack'] as const;
+export type Scope = (typeof SCOPES)[number];
+
+export interface IntentApproval {
+  sha256: string;
+  approved_at: string;
+}
+
+export interface TddRecord {
+  red_at?: string;
+  red_failure?: 'assertion' | 'compile';
+  oracles: Record<string, string>;
+  green_at?: string;
+}
+
+export interface QaRecord {
+  automated: 'PASS' | 'FAIL';
+  checks: { name: string; result: 'PASS' | 'FAIL' | 'N/A'; detail: string }[];
+  generated_at: string;
+}
 
 export interface ActiveSpecState {
   slug: string;
-  scope: string;
+  scope: Scope;
   bc?: string;
   current_phase: number;
   phase_name: string;
-  phase_confirmed: boolean;
-  confirmed_phase: number;
-  last_user_selection?: string;
+  base_commit: string | null;
   spec_dir: string;
-  design_file: string;
-  tasks_file: string;
+  context_file: string;
   explorer_report: string;
-  chunks_dir: string;
-  manifests_dir: string;
+  intent_file: string;
   reports_dir: string;
   qa_report: string;
+  intent_approval?: IntentApproval;
+  tdd?: TddRecord;
+  qa?: QaRecord;
+  history: { at: string; from: number; to: number; reason?: string }[];
   updated_at: string;
 }
 
-const PHASE_NAMES: Record<number, string> = {
-  0: 'Intake',
-  1: 'Exploration',
-  2: 'Trade-Offs',
-  3: 'Business Rules',
-  4: 'Blueprint',
-  5: 'Chunks',
-  6: 'QA',
-  7: 'ADR',
-  8: 'Archival'
-};
+export function getSddDir(): string {
+  return path.join(stateRoot(), '.sdd');
+}
 
 export function getActiveSpecPath(): string {
-  return path.resolve(process.cwd(), '.sdd', 'active_spec.json');
+  return path.join(getSddDir(), 'active_spec.json');
+}
+
+export function resolveStatePath(relative: string): string {
+  return path.isAbsolute(relative) ? relative : path.join(stateRoot(), relative);
 }
 
 export function readActiveSpec(): ActiveSpecState | null {
   const specPath = getActiveSpecPath();
   if (!fs.existsSync(specPath)) return null;
   try {
-    const raw = fs.readFileSync(specPath, 'utf8');
-    return JSON.parse(raw) as ActiveSpecState;
+    return JSON.parse(fs.readFileSync(specPath, 'utf8')) as ActiveSpecState;
   } catch {
     return null;
   }
 }
 
-export function assertPhase(requiredPhase: number, callingScriptName: string = 'governance-script'): ActiveSpecState {
-  const spec = readActiveSpec();
-  if (!spec) {
-    console.error(`[GOVERNANCE ERROR] ${callingScriptName} failed: No active spec found in .sdd/active_spec.json. Execute 'bun run spec:init' first.`);
-    process.exit(1);
-  }
-
-  if (spec.current_phase !== requiredPhase) {
-    console.error(`[GOVERNANCE BREACH] ${callingScriptName} failed: Spec '${spec.slug}' is at Phase ${spec.current_phase} (${spec.phase_name}), but Phase ${requiredPhase} is required by this script.`);
-    console.error(`Next Action Required: Execute 'bun run phase:advance --from=${spec.current_phase} --to=${spec.current_phase + 1}' after user confirmation.`);
-    process.exit(1);
-  }
-
-  if (requiredPhase > 1 && !spec.phase_confirmed && spec.confirmed_phase < requiredPhase - 1) {
-    console.error(`[GOVERNANCE BREACH] ${callingScriptName} failed: Phase ${requiredPhase - 1} has NOT been confirmed by developer via ask_question.`);
-    console.error(`Next Action Required: Execute ask_question for Phase ${requiredPhase - 1} and run 'bun run phase:advance --from=${requiredPhase - 1} --to=${requiredPhase} --user-selection="..."'.`);
-    process.exit(1);
-  }
-
-  return spec;
-}
-
-export function updateActiveSpec(partial: Partial<ActiveSpecState>): ActiveSpecState | null {
-  const current = readActiveSpec();
-  if (!current && !partial.slug) {
-    console.error("ERROR: No active spec found and no slug provided to updateActiveSpec.");
-    return null;
-  }
-  const slug = partial.slug ?? current!.slug;
-  const scope = partial.scope ?? current!.scope ?? 'backend';
-  const phase = partial.current_phase ?? current!.current_phase ?? 1;
-
-  const designFileName = scope === 'frontend' ? 'frontend-design.md' : 'backend-design.md';
-  const tasksFileName = scope === 'frontend' ? 'frontend-tasks.md' : 'backend-tasks.md';
-
-  const updated: ActiveSpecState = {
-    slug,
-    scope,
-    bc: partial.bc ?? current?.bc,
-    current_phase: phase,
-    phase_name: PHASE_NAMES[phase] || 'Unknown',
-    phase_confirmed: partial.phase_confirmed ?? current?.phase_confirmed ?? (phase === 1),
-    confirmed_phase: partial.confirmed_phase ?? current?.confirmed_phase ?? (phase === 1 ? 1 : 0),
-    last_user_selection: partial.last_user_selection ?? current?.last_user_selection,
-    spec_dir: `specs/${slug}`,
-    design_file: `specs/${slug}/${designFileName}`,
-    tasks_file: `specs/${slug}/${tasksFileName}`,
-    explorer_report: `specs/${slug}/explorer-report.md`,
-    chunks_dir: `specs/${slug}/chunks`,
-    manifests_dir: `specs/${slug}/manifests`,
-    reports_dir: `specs/${slug}/reports`,
-    qa_report: `specs/${slug}/reports/qa-report.md`,
-    updated_at: new Date().toISOString()
-  };
-
-  const sddDir = path.resolve(process.cwd(), '.sdd');
-  if (!fs.existsSync(sddDir)) {
-    fs.mkdirSync(sddDir, { recursive: true });
-  }
-
+export function writeActiveSpec(state: ActiveSpecState): ActiveSpecState {
+  fs.mkdirSync(getSddDir(), { recursive: true });
+  const updated = { ...state, phase_name: PHASE_NAMES[state.current_phase] ?? 'Desconocida', updated_at: new Date().toISOString() };
   fs.writeFileSync(getActiveSpecPath(), JSON.stringify(updated, null, 2), 'utf8');
   return updated;
 }
 
-function main() {
-  const args = process.argv.slice(2);
-  const slugArg = args.find(a => a.startsWith('--slug='))?.split('=')[1];
-  const scopeArg = args.find(a => a.startsWith('--scope='))?.split('=')[1] || 'backend';
-  const phaseArg = args.find(a => a.startsWith('--phase='))?.split('=')[1];
-  const bcArg = args.find(a => a.startsWith('--bc='))?.split('=')[1];
+export function updateActiveSpec(partial: Partial<ActiveSpecState>): ActiveSpecState {
+  const current = readActiveSpec();
+  if (!current) throw new Error('No hay spec activa en .sdd/active_spec.json.');
+  return writeActiveSpec({ ...current, ...partial });
+}
 
-  if (!slugArg) {
-    const existing = readActiveSpec();
-    if (existing) {
-      console.log(`ACTIVE SPEC: ${existing.slug} | Scope: ${existing.scope} | BC: ${existing.bc || 'N/A'} | Phase ${existing.current_phase} (${existing.phase_name}) [Confirmed: ${existing.phase_confirmed}]`);
-      process.exit(0);
-    }
-    console.error("Usage: bun scripts/sdd/spec-init.ts --slug=<slug-name> [--scope=backend|frontend|fullstack] [--bc=<BCName>] [--phase=1]");
+/** Termina el proceso si no hay spec activa o si no está en alguna de las fases permitidas. */
+export function assertPhase(allowed: number | number[], caller: string): ActiveSpecState {
+  const phases = Array.isArray(allowed) ? allowed : [allowed];
+  const spec = readActiveSpec();
+  if (!spec) {
+    console.error(`[GOBERNANZA] ${caller}: no hay spec activa. Ejecuta 'bun run spec:init' primero.`);
+    process.exit(1);
+  }
+  if (!phases.includes(spec.current_phase)) {
+    console.error(
+      `[GOBERNANZA] ${caller}: la spec '${spec.slug}' está en la Fase ${spec.current_phase} (${spec.phase_name}); este comando requiere la Fase ${phases.join(' o ')}.`,
+    );
+    process.exit(1);
+  }
+  return spec;
+}
+
+export function buildInitialState(slug: string, scope: Scope, bc: string | undefined, baseCommit: string | null): ActiveSpecState {
+  const dir = `specs/${slug}`;
+  return {
+    slug,
+    scope,
+    bc,
+    current_phase: 0,
+    phase_name: PHASE_NAMES[0],
+    base_commit: baseCommit,
+    spec_dir: dir,
+    context_file: `${dir}/context.md`,
+    explorer_report: `${dir}/explorer-report.md`,
+    intent_file: `${dir}/intent.md`,
+    reports_dir: `${dir}/reports`,
+    qa_report: `${dir}/reports/qa-report.md`,
+    history: [],
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const slug = flag(args, 'slug');
+  const scope = (flag(args, 'scope') ?? 'backend') as Scope;
+  const bc = flag(args, 'bc');
+
+  if (!slug || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) {
+    console.error('Uso: bun run spec:init --slug=<slug-en-kebab-case> --scope=<backend|frontend|fullstack> --bc=<Contexto>');
+    process.exit(1);
+  }
+  if (!SCOPES.includes(scope)) {
+    console.error(`[GOBERNANZA] spec:init: alcance inválido '${scope}'. Usa backend, frontend o fullstack.`);
     process.exit(1);
   }
 
-  const phaseNum = phaseArg ? parseInt(phaseArg, 10) : 1;
-  const specDir = path.resolve(process.cwd(), 'specs', slugArg);
-  const chunksDir = path.resolve(specDir, 'chunks');
-  const manifestsDir = path.resolve(specDir, 'manifests');
-  const reportsDir = path.resolve(specDir, 'reports');
+  const existing = readActiveSpec();
+  if (existing && existing.slug !== slug) {
+    console.error(
+      `[GOBERNANZA] spec:init: ya hay una spec activa ('${existing.slug}', Fase ${existing.current_phase}). Ciérrala con 'bun run spec:archive' antes de abrir otra.`,
+    );
+    process.exit(1);
+  }
+  if (existing) {
+    console.log(`ACTIVE SPEC: ${existing.slug} | Alcance: ${existing.scope} | Fase ${existing.current_phase} (${existing.phase_name})`);
+    process.exit(0);
+  }
 
-  if (!fs.existsSync(specDir)) fs.mkdirSync(specDir, { recursive: true });
-  if (!fs.existsSync(chunksDir)) fs.mkdirSync(chunksDir, { recursive: true });
-  if (!fs.existsSync(manifestsDir)) fs.mkdirSync(manifestsDir, { recursive: true });
-  if (!fs.existsSync(reportsDir)) fs.mkdirSync(reportsDir, { recursive: true });
+  const head = git(['rev-parse', 'HEAD']);
+  const baseCommit = head.status === 0 ? head.stdout.trim() : null;
+  const state = writeActiveSpec(buildInitialState(slug, scope, bc, baseCommit));
+  fs.mkdirSync(resolveStatePath(state.reports_dir), { recursive: true });
 
-  const state = updateActiveSpec({
-    slug: slugArg,
-    scope: scopeArg,
-    bc: bcArg,
-    current_phase: phaseNum,
-    phase_confirmed: true,
-    confirmed_phase: phaseNum
-  })!;
-
-  console.log(`OK: Spec initialized for '${slugArg}' [Scope: ${scopeArg}, BC: ${state.bc || 'N/A'}, Phase: ${state.current_phase} (${state.phase_name})]. Directories scaffolded at specs/${slugArg}/`);
+  console.log(
+    `OK: Spec '${slug}' iniciada [Alcance: ${scope}, Contexto: ${bc ?? 'N/A'}, Fase 0 (${PHASE_NAMES[0]})]. Carpeta: ${state.spec_dir}/`,
+  );
+  console.log(`Siguiente paso: bun run context:extract --target=<archivo semilla> --budget=8000 --write`);
 }
 
 if (import.meta.main) {
   main();
 }
-

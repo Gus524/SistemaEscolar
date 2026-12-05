@@ -51,7 +51,20 @@ export function parseYamlFrontmatter(content: string): { frontmatter: Record<str
   return { frontmatter, body };
 }
 
-export function validateAgentFormat(filePath: string, content: string): LintError[] {
+/** Referencias de skills/knowledge que no existen en el repositorio. */
+export function brokenReferences(frontmatter: Record<string, any>, rootDir: string): string[] {
+  const refs = (key: string): string[] => (Array.isArray(frontmatter[key]) ? frontmatter[key] : []);
+  const missing: string[] = [];
+  for (const skill of refs('skills')) {
+    if (!fs.existsSync(path.join(rootDir, skill.replace(/^\/+/, ''), 'SKILL.md'))) missing.push(skill);
+  }
+  for (const doc of refs('knowledge')) {
+    if (!fs.existsSync(path.join(rootDir, doc.replace(/^\/+/, '')))) missing.push(doc);
+  }
+  return missing;
+}
+
+export function validateAgentFormat(filePath: string, content: string, rootDir?: string): LintError[] {
   const errors: LintError[] = [];
   const { frontmatter, body } = parseYamlFrontmatter(content);
 
@@ -100,6 +113,12 @@ export function validateAgentFormat(filePath: string, content: string): LintErro
       rule: 'agent-missing-description',
       message: 'Agent frontmatter is missing required property "description".'
     });
+  }
+
+  if (rootDir) {
+    for (const ref of brokenReferences(frontmatter, rootDir)) {
+      errors.push({ file: filePath, rule: 'agent-broken-reference', message: `Agent references '${ref}', which does not exist.` });
+    }
   }
 
   if (!/^#\s+/m.test(body)) {
@@ -153,31 +172,59 @@ export function validateSkillFormat(filePath: string, content: string): LintErro
     });
   } else {
     const desc = String(frontmatter.description).toLowerCase();
-    if (!desc.includes('use when') && !desc.includes('use this skill when')) {
+    if (!/(use when|use this skill when|úsala cuando|usar cuando)/.test(desc)) {
       errors.push({
         file: filePath,
         rule: 'skill-description-missing-trigger',
-        message: 'Skill description must explicitly declare activation condition using "Use when..." or "Use this skill when...".'
+        message: 'Skill description must explicitly declare activation condition using "Use when..." / "Úsala cuando...".'
       });
     }
   }
 
-  if (!/^##\s+When to use/im.test(body)) {
+  if (!/^##\s+(When to use|Cuándo usar)/im.test(body)) {
     errors.push({
       file: filePath,
       rule: 'skill-missing-when-to-use-section',
-      message: 'Skill body is missing mandatory section header: "## When to use this skill" (or "## When to use...").'
+      message: 'Skill body is missing mandatory section header: "## When to use this skill" / "## Cuándo usar esta skill".'
     });
   }
 
-  if (!/^##\s+How to use/im.test(body)) {
+  if (!/^##\s+(How to use|Cómo usar)/im.test(body)) {
     errors.push({
       file: filePath,
       rule: 'skill-missing-how-to-use-section',
-      message: 'Skill body is missing mandatory section header: "## How to use it" (or "## How to use...").'
+      message: 'Skill body is missing mandatory section header: "## How to use it" / "## Cómo usarla".'
     });
   }
 
+  return errors;
+}
+
+export const CLAUDE_MODELS = new Set(['sonnet', 'opus', 'haiku', 'inherit']);
+const CANONICAL_AGENT_DIRS = ['.agents/agents', 'backend/.agents/agents', 'frontend/.agents/agents'];
+
+/** Subagente de Claude Code: envoltorio delgado de un agente canónico (fuente única de verdad). */
+export function validateClaudeAgent(filePath: string, content: string, rootDir: string): LintError[] {
+  const errors: LintError[] = [];
+  const { frontmatter, body } = parseYamlFrontmatter(content);
+  if (!frontmatter) {
+    return [{ file: filePath, rule: 'claude-agent-frontmatter-missing', message: 'Claude Code subagent is missing YAML frontmatter.' }];
+  }
+  for (const key of ['name', 'description', 'tools']) {
+    if (!frontmatter[key]) errors.push({ file: filePath, rule: 'claude-agent-missing-key', message: `Claude Code subagent is missing '${key}'.` });
+  }
+  if (frontmatter.model && !CLAUDE_MODELS.has(String(frontmatter.model))) {
+    errors.push({ file: filePath, rule: 'claude-agent-invalid-model', message: `Model '${frontmatter.model}' must be one of: ${[...CLAUDE_MODELS].join(', ')}.` });
+  }
+  const canonical = CANONICAL_AGENT_DIRS.map((d) => `${d}/${frontmatter.name}.md`).find((p) => fs.existsSync(path.join(rootDir, p)));
+  if (!canonical) {
+    errors.push({ file: filePath, rule: 'claude-agent-no-canonical', message: `No canonical agent '${frontmatter.name}.md' exists in ${CANONICAL_AGENT_DIRS.join(', ')}.` });
+  } else if (!body.includes(canonical)) {
+    errors.push({ file: filePath, rule: 'claude-agent-not-delegating', message: `Body must point to the canonical definition '${canonical}' instead of duplicating it.` });
+  }
+  if (body.split('\n').length > 40) {
+    errors.push({ file: filePath, rule: 'claude-agent-too-long', message: 'Claude Code subagent wrappers must stay under 40 lines; the instructions live in the canonical agent.' });
+  }
   return errors;
 }
 
@@ -211,8 +258,10 @@ export function runFormatValidator(rootDir: string = process.cwd()): LintError[]
         const relPath = path.relative(rootDir, fullPath);
         const content = fs.readFileSync(fullPath, 'utf8');
 
-        if (fullPath.includes('/agents/') && !entry.name.startsWith('README')) {
-          errors.push(...validateAgentFormat(relPath, content));
+        if (fullPath.includes(`${path.sep}.claude${path.sep}agents${path.sep}`)) {
+          errors.push(...validateClaudeAgent(relPath, content, rootDir));
+        } else if (fullPath.includes('/agents/') && !entry.name.startsWith('README')) {
+          errors.push(...validateAgentFormat(relPath, content, rootDir));
         } else if (entry.name === 'SKILL.md') {
           errors.push(...validateSkillFormat(relPath, content));
         } else if (fullPath.includes('/rules/')) {
@@ -225,6 +274,7 @@ export function runFormatValidator(rootDir: string = process.cwd()): LintError[]
   scanDir(path.join(rootDir, '.agents'));
   scanDir(path.join(rootDir, 'backend', '.agents'));
   scanDir(path.join(rootDir, 'frontend', '.agents'));
+  scanDir(path.join(rootDir, '.claude', 'agents'));
 
   return errors;
 }

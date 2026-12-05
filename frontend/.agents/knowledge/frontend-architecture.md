@@ -1,6 +1,6 @@
 ---
 name: frontend-architecture
-description: Estructura real de carpetas del frontend Angular 20 (sin Nx), su correspondencia con los contextos del backend y las reglas de frontera.
+description: Estructura real de carpetas del frontend Angular 20 (proyecto único organizado por carpetas), su correspondencia con los contextos del backend y las reglas de frontera.
 domain: frontend
 ---
 

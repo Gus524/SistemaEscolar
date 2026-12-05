@@ -1,69 +1,78 @@
-import { execSync } from 'node:child_process';
+import path from 'node:path';
+import { flag, parseArgs, PATHS, repoRoot, run } from './lib/common';
 
-function parseArgs() {
-  const args = process.argv.slice(2);
-  const parsed: Record<string, string> = {};
+export type TestType = 'unit' | 'integration' | 'architecture' | 'all';
+export type TestScope = 'backend' | 'frontend';
 
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg.startsWith('--')) {
-      const parts = arg.substring(2).split('=');
-      const key = parts[0];
-      const val = parts.length > 1 ? parts.slice(1).join('=') : args[++i];
-      parsed[key] = val;
-    }
+export interface TestCommand {
+  cmd: string;
+  args: string[];
+  cwd: string;
+}
+
+export interface TestOptions {
+  scope: TestScope;
+  bc?: string;
+  type: TestType;
+  coverageDir?: string;
+}
+
+export const USAGE =
+  'Uso: bun run test:scoped --bc=<Contexto> [--type=unit|integration|architecture|all] [--scope=backend|frontend] [--dry-run]';
+
+/** Construye el comando acotado. Lanza Error si faltan parámetros obligatorios. */
+export function buildTestCommand(opts: TestOptions, root: string = repoRoot()): TestCommand {
+  if (opts.bc !== undefined && !/^[A-Za-z0-9_-]+$/.test(opts.bc)) {
+    throw new Error(`[GOBERNANZA] test-scoped: --bc inválido '${opts.bc}'. Usa solo letras, números, '-' o '_'.`);
   }
 
-  return parsed;
+  if (opts.scope === 'frontend') {
+    const args = ['ng', 'test', '--watch=false'];
+    if (opts.bc) args.push(`--include=src/app/**/${opts.bc}/**/*.spec.ts`);
+    if (opts.coverageDir) args.push('--coverage');
+    return { cmd: 'bunx', args, cwd: path.join(root, PATHS.frontendDir) };
+  }
+
+  if (opts.type === 'architecture') {
+    return { cmd: 'dotnet', args: ['test', PATHS.architectureTests, '-nologo'], cwd: root };
+  }
+  if (!opts.bc) {
+    throw new Error('[GOBERNANZA] test-scoped: --bc=<Contexto> es obligatorio en backend para no ejecutar toda la suite.');
+  }
+  const project =
+    opts.type === 'integration' ? PATHS.integrationTests : opts.type === 'all' ? PATHS.backendSln : PATHS.unitTests;
+  const args = ['test', project, '-nologo', '--filter', `FullyQualifiedName~.${opts.bc}.`];
+  if (opts.coverageDir) args.push('--collect', 'XPlat Code Coverage', '--results-directory', opts.coverageDir);
+  return { cmd: 'dotnet', args, cwd: root };
 }
 
 function main() {
-  const args = parseArgs();
-  const bc = args['bc'];
-  const testType = args['type'] || 'unit'; // 'unit' | 'integration' | 'all'
-  const scope = args['scope'] || 'backend'; // 'backend' | 'frontend'
-  const coverage = args['coverage'] === 'true' || args['coverage'] === '';
+  const args = parseArgs(process.argv.slice(2));
+  const scope = (flag(args, 'scope') ?? 'backend') as TestScope;
+  const type = (flag(args, 'type') ?? 'unit') as TestType;
+  const bc = flag(args, 'bc');
 
-  // Reject execution if --bc is missing to prevent local resource waste
-  if (!bc && scope === 'backend') {
-    console.error('[GOVERNANCE BREACH] test-scoped failed: Parameter --bc=<BC_NAME> is mandatory to prevent local resource waste.');
-    console.error('Usage: bun run test:scoped --bc=<BC_NAME> [--type=unit|integration|all] [--scope=backend|frontend]');
-    process.exit(1);
-  }
-
-  if (scope === 'frontend') {
-    console.log(`[test-scoped] Running frontend tests for BC '${bc || 'all'}'...`);
-    const covArg = coverage ? '--coverage' : '';
-    try {
-      execSync(`cd frontend/fideicomisos-web && bun run test ${covArg}`.trim(), { stdio: 'inherit' });
-      process.exit(0);
-    } catch (err) {
-      console.error(`[test-scoped] Frontend tests failed.`);
-      process.exit(1);
-    }
-  }
-
-  let projectPath = 'backend/UnitTests/UnitTests.csproj';
-  if (testType === 'integration') {
-    projectPath = 'backend/IntegrationTests/IntegrationTests.csproj';
-  } else if (testType === 'all') {
-    projectPath = 'backend/FideicomisosBack.sln';
-  }
-
-  // Filter strictly by BC namespace
-  const filterArg = `--filter "FullyQualifiedName~.${bc}."`;
-  const covArg = coverage ? '--collect:"XPlat Code Coverage"' : '';
-  const command = `dotnet test ${projectPath} ${filterArg} ${covArg}`.trim();
-
-  console.log(`[test-scoped] Executing targeted scope tests for BC '${bc}': ${command}`);
+  let command: TestCommand;
   try {
-    execSync(command, { stdio: 'inherit' });
-    console.log(`[test-scoped] Scoped test suite for BC '${bc}' (${testType}) PASSED cleanly.`);
-    process.exit(0);
-  } catch (err) {
-    console.error(`[test-scoped] Scoped test suite failed for BC '${bc}' (${testType}).`);
+    command = buildTestCommand({ scope, bc, type, coverageDir: flag(args, 'coverage-dir') });
+  } catch (error) {
+    console.error((error as Error).message);
+    console.error(USAGE);
     process.exit(1);
   }
+
+  const printable = `${command.cmd} ${command.args.join(' ')}`;
+  if (args.flags['dry-run']) {
+    console.log(`[test-scoped] (dry-run) ${printable}  (cwd: ${path.relative(repoRoot(), command.cwd) || '.'})`);
+    process.exit(0);
+  }
+
+  console.log(`[test-scoped] ${scope}/${type} contexto '${bc ?? 'todos'}': ${printable}`);
+  const result = run(command.cmd, command.args, { cwd: command.cwd, inherit: true });
+  console.log(result.status === 0 ? '[test-scoped] PASS' : '[test-scoped] FAIL');
+  process.exit(result.status);
 }
 
-main();
+if (import.meta.main) {
+  main();
+}

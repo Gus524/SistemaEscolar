@@ -4,7 +4,7 @@ import path from 'node:path';
 function main() {
   const args = process.argv.slice(2);
   if (args.length < 2) {
-    console.error('Usage: bun run scripts/context-extract.ts <file_path> "<section_header_or_query>"');
+    console.error('Usage: bun run context:extract <archivo.md> "<section_header_or_query>"');
     process.exit(1);
   }
 

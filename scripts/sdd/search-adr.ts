@@ -30,7 +30,7 @@ export function searchAdrsCore(query: string, customDir?: string): { success: bo
 
     if (regex.test(content)) {
       const titleMatch = content.match(/^#\s+(ADR-\d+:\s*.*)/m);
-      const dateMatch = content.match(/-\s+\*\*Date:\*\*\s*(.*)/m);
+      const dateMatch = content.match(/-\s+\*\*(?:Date|Fecha):\*\*\s*(.*)/m);
 
       const title = titleMatch ? titleMatch[1].trim() : file;
       const date = dateMatch ? dateMatch[1].trim() : 'Unknown Date';

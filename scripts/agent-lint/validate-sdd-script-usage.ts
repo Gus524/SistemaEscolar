@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { LintError } from './validate-formats';
+import { listGovernanceFiles } from './validate-odd';
 
 export function getRegisteredPackageScripts(rootDir: string = process.cwd()): Set<string> {
   const pkgPath = path.join(rootDir, 'package.json');
@@ -21,9 +22,9 @@ export function validateAgentScriptUsage(
 ): LintError[] {
   const errors: LintError[] = [];
 
-  // Check 1: Prohibited raw un-scoped test execution instructions
+  // Check 1: Prohibited raw un-scoped test execution instructions (agent prompts only)
   const unScopedTestRegex = /\b(dotnet\s+test|npm\s+test|pytest)\b(?!\s*--bc)/gi;
-  const match = unScopedTestRegex.exec(content);
+  const match = /(^|\/)agents\//.test(filePath) ? unScopedTestRegex.exec(content) : null;
   if (match) {
     errors.push({
       file: filePath,
@@ -53,31 +54,8 @@ export function validateAgentScriptUsage(
 }
 
 export function runScriptUsageValidator(rootDir: string = process.cwd()): LintError[] {
-  const errors: LintError[] = [];
   const registeredScripts = getRegisteredPackageScripts(rootDir);
-
-  function scanDir(dirPath: string) {
-    if (!fs.existsSync(dirPath)) return;
-
-    const entries = fs.readdirSync(dirPath, { withFileTypes: true });
-    for (const entry of entries) {
-      const fullPath = path.join(dirPath, entry.name);
-      if (entry.isDirectory()) {
-        scanDir(fullPath);
-      } else if (entry.isFile() && entry.name.endsWith('.md')) {
-        const relPath = path.relative(rootDir, fullPath);
-        const content = fs.readFileSync(fullPath, 'utf8');
-
-        if (fullPath.includes('/agents/')) {
-          errors.push(...validateAgentScriptUsage(relPath, content, registeredScripts));
-        }
-      }
-    }
-  }
-
-  scanDir(path.join(rootDir, '.agents'));
-  scanDir(path.join(rootDir, 'backend', '.agents'));
-  scanDir(path.join(rootDir, 'frontend', '.agents'));
-
-  return errors;
+  return listGovernanceFiles(rootDir)
+    .filter((file) => file.endsWith('.md'))
+    .flatMap((file) => validateAgentScriptUsage(path.relative(rootDir, file), fs.readFileSync(file, 'utf8'), registeredScripts));
 }

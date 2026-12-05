@@ -1,152 +1,137 @@
-import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { changedFilesSince, flag, isProductionFile, parseArgs, PATHS, resolveBaseRef, run, stateRoot } from './lib/common';
 import { readActiveSpec } from './spec-init';
+import { buildTestCommand } from './test-scoped';
 
-function parseArgs() {
-  const args = process.argv.slice(2);
-  const parsed: Record<string, string> = {};
-  for (let i = 0; i < args.length; i++) {
-    if (args[i].startsWith('--')) {
-      const parts = args[i].substring(2).split('=');
-      parsed[parts[0]] = parts.length > 1 ? parts.slice(1).join('=') : args[++i];
-    }
-  }
-  return parsed;
+export interface FileCoverage {
+  filename: string;
+  coverable: number;
+  covered: number;
 }
 
-const LEGACY_TENANT_PACKAGES = new Set([
-  'FA',
-  'FS',
-  'FIVITE',
-  'DIII',
-  'SITTEZ',
-  'HomologadosSLP',
-  'HomologadosZac',
-  'JubiladosSLP',
-  'JubiladosZac',
-  'HospitalCentral',
-  'Shared',
-  'FileStorage'
-]);
+export interface ChangedCoverage {
+  files: { path: string; coverable: number; covered: number; pct: number }[];
+  coverable: number;
+  covered: number;
+  pct: number | null;
+}
 
-function findAllCoberturaFiles(startDir: string): string[] {
-  const results: string[] = [];
-  if (!fs.existsSync(startDir)) return results;
+export interface CoverageResult {
+  scope: string;
+  tests: 'PASS' | 'FAIL';
+  coverage_pct: number | null;
+  threshold: number;
+  result: 'PASS' | 'FAIL';
+  detail: string;
+}
 
-  function recurse(dir: string) {
-    const files = fs.readdirSync(dir);
-    for (const file of files) {
-      const fullPath = path.join(dir, file);
-      if (fs.statSync(fullPath).isDirectory()) {
-        recurse(fullPath);
-      } else if (file === 'coverage.cobertura.xml' || file === 'cobertura-coverage.xml') {
-        results.push(fullPath);
-      }
+/** Lee un reporte Cobertura y agrega por archivo (unión de líneas, sin duplicar las de métodos). */
+export function parseCobertura(xml: string): { sources: string[]; files: FileCoverage[] } {
+  const sources = [...xml.matchAll(/<source>([^<]*)<\/source>/g)].map((m) => m[1].trim());
+  const lines = new Map<string, Map<number, boolean>>();
+  for (const cls of xml.matchAll(/<class\b[^>]*\bfilename="([^"]+)"[^>]*>([\s\S]*?)<\/class>/g)) {
+    const filename = cls[1].replace(/\\/g, '/');
+    const perFile = lines.get(filename) ?? new Map<number, boolean>();
+    for (const line of cls[2].matchAll(/<line\b[^>]*\bnumber="(\d+)"[^>]*\bhits="(\d+)"/g)) {
+      const number = Number(line[1]);
+      perFile.set(number, (perFile.get(number) ?? false) || Number(line[2]) > 0);
     }
+    lines.set(filename, perFile);
   }
+  const files = [...lines.entries()].map(([filename, perFile]) => ({
+    filename,
+    coverable: perFile.size,
+    covered: [...perFile.values()].filter(Boolean).length,
+  }));
+  return { sources, files };
+}
 
-  recurse(startDir);
+/** Cobertura de los archivos de producción cambiados. `null` si ninguno tiene líneas ejecutables. */
+export function computeChangedCoverage(report: { sources: string[]; files: FileCoverage[] }, changed: string[], root: string): ChangedCoverage {
+  const result: ChangedCoverage = { files: [], coverable: 0, covered: 0, pct: null };
+  for (const rel of changed) {
+    const abs = path.resolve(root, rel).replace(/\\/g, '/');
+    const match = report.files.find((f) => {
+      const candidates = [f.filename, ...report.sources.map((s) => path.join(s, f.filename).replace(/\\/g, '/'))];
+      return candidates.some((c) => c === abs || c.endsWith(`/${rel}`) || rel.endsWith(c.replace(/^\/+/, '')));
+    });
+    if (!match || match.coverable === 0) continue;
+    result.files.push({ path: rel, coverable: match.coverable, covered: match.covered, pct: (100 * match.covered) / match.coverable });
+    result.coverable += match.coverable;
+    result.covered += match.covered;
+  }
+  if (result.coverable > 0) result.pct = (100 * result.covered) / result.coverable;
+  return result;
+}
+
+function findCoberturaFiles(dir: string): string[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((f) => f.endsWith('coverage.cobertura.xml'))
+    .map((f) => path.join(dir, f));
+}
+
+function backendCoverage(threshold: number, changed: string[]): CoverageResult {
+  const resultsDir = path.join(stateRoot(), '.sdd', 'coverage', `${Date.now()}`);
+  const tests = run('dotnet', ['test', PATHS.unitTests, '-nologo', '--collect', 'XPlat Code Coverage', '--results-directory', resultsDir], { inherit: true });
+  if (tests.status !== 0) {
+    return { scope: 'backend', tests: 'FAIL', coverage_pct: null, threshold, result: 'FAIL', detail: 'Pruebas unitarias del backend en rojo.' };
+  }
+  const reports = findCoberturaFiles(resultsDir).map((f) => parseCobertura(fs.readFileSync(f, 'utf8')));
+  const merged = { sources: reports.flatMap((r) => r.sources), files: reports.flatMap((r) => r.files) };
+  const backendChanged = changed.filter((f) => f.startsWith(`${PATHS.backendDir}/`));
+  const coverage = computeChangedCoverage(merged, backendChanged, process.cwd());
+  if (coverage.pct === null) {
+    return { scope: 'backend', tests: 'PASS', coverage_pct: null, threshold, result: 'PASS', detail: 'Sin código de producción del backend con líneas ejecutables modificado (N/A).' };
+  }
+  const detail = coverage.files.map((f) => `${f.path}: ${f.pct.toFixed(1)}% (${f.covered}/${f.coverable})`).join('; ');
+  return {
+    scope: 'backend',
+    tests: 'PASS',
+    coverage_pct: Number(coverage.pct.toFixed(1)),
+    threshold,
+    result: coverage.pct >= threshold ? 'PASS' : 'FAIL',
+    detail,
+  };
+}
+
+function frontendTests(threshold: number): CoverageResult {
+  const command = buildTestCommand({ scope: 'frontend', type: 'unit' });
+  const tests = run(command.cmd, command.args, { cwd: command.cwd, inherit: true });
+  return {
+    scope: 'frontend',
+    tests: tests.status === 0 ? 'PASS' : 'FAIL',
+    coverage_pct: null,
+    threshold,
+    result: tests.status === 0 ? 'PASS' : 'FAIL',
+    detail: 'Cobertura de frontend no disponible: el proyecto no instala @vitest/coverage-v8 (solo se exige que las pruebas pasen).',
+  };
+}
+
+export function runCoverage(scope: string, threshold: number, base?: string): CoverageResult[] {
+  const spec = readActiveSpec();
+  const baseRef = resolveBaseRef(base, spec?.base_commit ?? undefined);
+  const changed = changedFilesSince(baseRef).filter((f) => f.status !== 'D' && isProductionFile(f.path)).map((f) => f.path);
+  const results: CoverageResult[] = [];
+  if (scope === 'backend' || scope === 'fullstack') results.push(backendCoverage(threshold, changed));
+  if (scope === 'frontend' || scope === 'fullstack') results.push(frontendTests(threshold));
   return results;
 }
 
-function parsePackagesFromXml(xmlContent: string): Map<string, number> {
-  const packagesMap = new Map<string, number>();
-  const packageRegex = /<package\s+name="([^"]+)"\s+line-rate="([0-9.]+)"/g;
-  let match;
-  while ((match = packageRegex.exec(xmlContent)) !== null) {
-    const pkgName = match[1];
-    const rate = parseFloat(match[2]) * 100;
-    const currentMax = packagesMap.get(pkgName) ?? 0;
-    if (rate > currentMax) {
-      packagesMap.set(pkgName, rate);
-    }
-  }
-  return packagesMap;
-}
-
 function main() {
-  const args = parseArgs();
-  const activeSpec = readActiveSpec();
-  const scope = args['scope'] || activeSpec?.scope || 'backend'; // 'backend' | 'frontend'
-  const coreThreshold = parseFloat(args['core-threshold'] || args['threshold'] || '80');
-  const commonThreshold = parseFloat(args['common-threshold'] || '75');
-  const webapiThreshold = parseFloat(args['webapi-threshold'] || '30');
-  const legacyThreshold = parseFloat(args['legacy-threshold'] || '0');
-
-  console.log(`[qa-coverage] Ejecutando pruebas globales para ${scope} (Core: ${coreThreshold}%, Common: ${commonThreshold}%, WebApi: ${webapiThreshold}%, Heredados: ${legacyThreshold}%)...`);
-
-  if (scope === 'frontend') {
-    try {
-      const jestCmd = `cd frontend/fideicomisos-web && bun run test --coverage --coverageThreshold='{"global":{"lines":${coreThreshold}}}'`;
-      execSync(jestCmd, { stdio: 'inherit' });
-      console.log(`[qa-coverage] Pruebas de Frontend y cobertura exitosas.`);
-      process.exit(0);
-    } catch (err) {
-      console.error(`[qa-coverage] Falla en pruebas frontend o la cobertura es menor a ${coreThreshold}%. El reporte QA NO debe ser generado.`);
-      process.exit(1);
-    }
+  const args = parseArgs(process.argv.slice(2));
+  const scope = flag(args, 'scope') ?? readActiveSpec()?.scope ?? 'backend';
+  const threshold = Number(flag(args, 'threshold') ?? '80');
+  const results = runCoverage(scope, threshold, flag(args, 'base'));
+  for (const r of results) {
+    console.log(`[qa:coverage] ${r.scope}: pruebas ${r.tests} | cobertura del código modificado ${r.coverage_pct ?? 'N/A'}% (umbral ${r.threshold}%) → ${r.result}`);
+    console.log(`[qa:coverage]   ${r.detail}`);
   }
-
-  // Backend
-  try {
-    execSync('rm -rf backend/**/TestResults', { stdio: 'ignore' });
-  } catch (e) {}
-
-  const command = `dotnet test backend/FideicomisosBack.sln --collect:"XPlat Code Coverage"`;
-  try {
-    execSync(command, { stdio: 'inherit' });
-  } catch (err) {
-    console.error(`[qa-coverage] Pruebas backend FALLARON. El reporte QA NO debe ser generado.`);
-    process.exit(1);
-  }
-
-  const coverageFiles = findAllCoberturaFiles(path.resolve('backend'));
-  if (coverageFiles.length === 0) {
-    console.error(`[qa-coverage] Error: No se encontraron archivos coverage.cobertura.xml`);
-    process.exit(1);
-  }
-
-  const combinedPackageCoverage = new Map<string, number>();
-  for (const file of coverageFiles) {
-    const xmlContent = fs.readFileSync(file, 'utf8');
-    const parsedMap = parsePackagesFromXml(xmlContent);
-    for (const [pkg, rate] of parsedMap.entries()) {
-      const existing = combinedPackageCoverage.get(pkg) ?? 0;
-      if (rate > existing) {
-        combinedPackageCoverage.set(pkg, rate);
-      }
-    }
-  }
-
-  console.log('\n--- DESGLOSE DE COBERTURA POR MÓDULO BACKEND ---');
-  let hasStrictFailures = false;
-
-  for (const [pkgName, rate] of combinedPackageCoverage.entries()) {
-    const isLegacy = LEGACY_TENANT_PACKAGES.has(pkgName);
-    let requiredThreshold = isLegacy ? legacyThreshold : coreThreshold;
-
-    if (pkgName === 'Common') requiredThreshold = commonThreshold;
-    if (pkgName === 'WebApi') requiredThreshold = webapiThreshold;
-
-    const status = rate >= requiredThreshold ? 'OK' : 'FALLA';
-
-    console.log(`- Módulo [${pkgName}] (${isLegacy ? 'Heredado Incremental' : 'Principal Requiring Gate'}): ${rate.toFixed(2)}% (Requerido: ${requiredThreshold}%) -> ${status}`);
-
-    if (rate < requiredThreshold) {
-      hasStrictFailures = true;
-    }
-  }
-
-  console.log('------------------------------------------------\n');
-
-  if (hasStrictFailures) {
-    console.error(`[qa-coverage] FALLA: Uno o más módulos principales no alcanzan su umbral configurado. El reporte QA NO debe generarse.`);
-    process.exit(1);
-  }
-
-  console.log(`[qa-coverage] ÉXITO: Todos los módulos principales cumplen con sus umbrales exigidos.`);
-  process.exit(0);
+  console.log(`QA_COVERAGE_RESULT ${JSON.stringify(results)}`);
+  process.exit(results.every((r) => r.result === 'PASS') ? 0 : 1);
 }
 
-main();
+if (import.meta.main) {
+  main();
+}

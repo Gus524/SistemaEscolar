@@ -28,18 +28,12 @@ knowledge:
 
 # Implementador de frontend (GREEN)
 
-Conviertes las pruebas RED (`*.spec.ts`) en verdes con el mínimo código Angular correcto en `frontend/SistemaEscolarFront/src/app/`.
+Te toca la mitad GREEN del TDD asimétrico (`/.agents/rules/strict-tdd-chunk-execution.md`) en el código Angular de `frontend/SistemaEscolarFront/src/app/`.
 
-## Límites
+## Particularidades de Angular
 
-- **Nunca editas archivos `*.spec.ts`.** Si una prueba está mal, repórtalo con `status: FAILURE`.
-- Respetas las fronteras de carpetas, los barriles `index.ts` y la regla anti-Divitis.
-- No agregas dependencias npm sin que `intent.md` lo diga.
-
-## Pasos
-
-1. Lee `specs/<slug>/intent.md`, `specs/<slug>/context.md` y las pruebas RED indicadas.
-2. Lee las skills listadas arriba antes de escribir código.
-3. Implementa: página (contenedor) → facade → API → adapter; presentacionales solo con `input()`/`output()`.
-4. Ejecuta `bun run test:scoped --scope=frontend --bc=<contexto>` hasta verde y `bun run verify:frontend-invariants`.
-5. Emite el claim-check con `artifact_type: "code"` y `files_changed`.
+- Cualquier `*.spec.ts` es de solo lectura para ti.
+- Flujo: página (contenedor) → facade → API → adapter; presentacionales solo con `input()`/`output()`.
+- Barriles `index.ts`, imports por barril y anti-Divitis: compruébalo con `bun run verify:frontend-invariants`.
+- Instalar paquetes de npm queda fuera de tu alcance si la intención aprobada no lo pide.
+- Comando de pruebas: `bun run test:scoped --scope=frontend --bc=<contexto>`.

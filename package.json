@@ -1,33 +1,31 @@
 {
-  "name": "fideicomisos-modernizacion",
+  "name": "sistema-escolar-odd",
   "version": "1.0.0",
   "private": true,
-  "description": "Orquestador de infraestructura y modernizacion .NET 10",
+  "description": "Entorno agéntico ODD del SistemaEscolar: scripts deterministas de gobernanza (Bun).",
   "type": "module",
   "scripts": {
-    "db:sync": "bun run scripts/utils/scaffold.ts",
-    "check:env": "bun --version && dotnet --version",
-    "verify:artifact": "bun run scripts/sdd/verify-artifact.ts",
-    "mark:task": "bun run scripts/sdd/mark-task.ts",
-    "task:stash": "bun run scripts/sdd/task-stash.ts",
-    "next:task": "bun run scripts/sdd/next-task.ts",
-    "verify:ddl": "bun run scripts/sdd/verify-ddl-invariants.ts",
-    "verify:frontend-invariants": "bun run scripts/sdd/verify-frontend-invariants.ts",
-    "search:adr": "bun run scripts/sdd/search-adr.ts",
-    "context:extract": "bun run scripts/sdd/context-extract.ts",
-    "chunk:tasks": "bun run scripts/sdd/chunk-tasks.ts",
-    "manifest:create": "bun run scripts/sdd/manifest-create.ts",
-    "commit:task": "bun run scripts/sdd/commit-task.ts",
-    "test:scoped": "bun run scripts/sdd/test-scoped.ts",
-    "qa:coverage": "bun run scripts/sdd/qa-global-coverage.ts",
-    "qa:init-report": "bun run scripts/sdd/qa-init-report.ts",
+    "check:env": "bun --version && dotnet --version && node --version",
     "spec:init": "bun run scripts/sdd/spec-init.ts",
     "spec:status": "bun run scripts/sdd/spec-status.ts",
     "phase:advance": "bun run scripts/sdd/phase-advance.ts",
     "spec:archive": "bun run scripts/sdd/spec-archive.ts",
-    "lint:agents": "bun run scripts/agent-lint/index.ts"
+    "context:extract": "bun run scripts/sdd/context-extract.ts",
+    "verify:artifact": "bun run scripts/sdd/verify-artifact.ts",
+    "verify:frontend-invariants": "bun run scripts/sdd/verify-frontend-invariants.ts",
+    "odd:approve": "bun run scripts/sdd/approve.ts",
+    "tdd:red": "bun run scripts/sdd/tdd.ts red",
+    "tdd:green": "bun run scripts/sdd/tdd.ts green",
+    "test:scoped": "bun run scripts/sdd/test-scoped.ts",
+    "commit:task": "bun run scripts/sdd/commit-task.ts",
+    "qa:coverage": "bun run scripts/sdd/qa-global-coverage.ts",
+    "qa:init-report": "bun run scripts/sdd/qa-init-report.ts",
+    "adr:check": "bun run scripts/sdd/detect-arch-impact.ts",
+    "search:adr": "bun run scripts/sdd/search-adr.ts",
+    "lint:agents": "bun run scripts/agent-lint/index.ts",
+    "test:governance": "bun test scripts/sdd scripts/agent-lint"
   },
   "devDependencies": {
     "@types/bun": "latest"
   }
-} 
+}
