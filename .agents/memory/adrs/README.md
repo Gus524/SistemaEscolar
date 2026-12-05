@@ -20,4 +20,4 @@ Archivo `ADR-XXX-<slug-corto>.md` con estas secciones (las valida `bun run verif
 
 ## Índice
 
-_(Sin ADRs registrados todavía.)_
+- [ADR-001](ADR-001-adopcion-entorno-odd.md): Adopción del entorno agéntico ODD con controles deterministas
