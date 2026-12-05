@@ -14,7 +14,7 @@ description: Reglas y comandos de la Fase 3 para exigir cobertura de pruebas sob
 
 ### 1. Qué se mide
 
-`qa:coverage` ejecuta las pruebas con cobertura y calcula el **porcentaje de líneas cubiertas de los archivos de producción modificados en la tarea** (desde el commit base de la spec). No exige 80 % a todo el repositorio, cuya línea base es baja: exige que **lo que se toca quede probado**.
+`qa:coverage` ejecuta las pruebas con cobertura y calcula el **porcentaje de cobertura de las líneas de producción que la tarea agregó o modificó** (*diff coverage*, desde el commit base de la spec). No exige 80 % a todo el repositorio, cuya línea base es baja: exige que **lo que se toca quede probado**.
 
 ### 2. Protocolo
 
@@ -24,6 +24,6 @@ description: Reglas y comandos de la Fase 3 para exigir cobertura de pruebas sob
 
 ### 3. Interpretación
 
-- **Código de salida 0:** cobertura del código modificado ≥ umbral (80 % por defecto) y pruebas en verde.
+- **Código de salida 0:** cobertura de las líneas modificadas ≥ umbral (80 % por defecto) y pruebas en verde.
 - **Código de salida 1:** alguna prueba falló o la cobertura quedó por debajo. La tarea regresa a la Fase 2 (GREEN) con la traza del error.
-- **Sin archivos de producción modificados:** el resultado es `N/A` y no bloquea.
+- **Sin líneas ejecutables modificadas:** el resultado es `N/A` y no bloquea.

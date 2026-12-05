@@ -28,7 +28,7 @@ Lo que debe pasar:
 | 0 | `spec:init --scope=backend --bc=Reinscripcion`, `context:extract` con semillas `GrupoHorario` y el handler (≈16 archivos, −86 % de tokens) | Nada |
 | 1 | `explorer-report.md` e `intent.md` | Leer `specs/<slug>/intent.md` y, en **tu** terminal, `bun run odd:approve` |
 | 2 | Pruebas RED que fallan → `tdd:red` → implementación → `tdd:green` → 2 commits | Nada (o mirar) |
-| 3 | `qa-report.md` con pruebas, cobertura ≥ 80 % del código tocado, arquitectura y oráculos en verde | Nada |
+| 3 | `qa-report.md` con pruebas, cobertura ≥ 80 % de las líneas modificadas, arquitectura y oráculos en verde | Nada |
 | 4 | `adr:check` (debería dar `ADR_OPTIONAL`: Domain + Application), `spec:archive` | Decidir si se hace push y PR |
 
 Evidencia a guardar para el reporte: `specs/archive/<fecha>-<slug>/` (intent, reportes, `telemetry.md`, `archive-meta.json`), los commits RED/GREEN y la conversación.

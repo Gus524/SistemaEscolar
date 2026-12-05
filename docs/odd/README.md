@@ -9,7 +9,7 @@ MVP del proyecto de titulación *Gobernanza arquitectónica determinista en ento
 | Pre-inferencia (poda de contexto) | Grafo de dependencias por símbolos + PageRank personalizado con presupuesto de tokens | `bun run context:extract` |
 | Orquestación asimétrica | Orquestador + explorer + agente QA/TDD (RED) + implementador (GREEN) | `.agents/`, `backend/.agents/`, `frontend/.agents/`, `.claude/agents/` |
 | TDD con oráculos inmutables | Huella SHA-256 de las pruebas RED; el hook impide que el implementador las edite | `bun run tdd:red`, `bun run tdd:green`, `guard-edit` |
-| Validación post-inferencia | NetArchTest (regla de dependencia, `IgnoreQueryFilters`), cobertura del código modificado, invariantes del frontend | `SistemaEscolar.ArchitectureTests`, `bun run qa:init-report` |
+| Validación post-inferencia | NetArchTest (regla de dependencia, `IgnoreQueryFilters`), cobertura de las líneas modificadas, invariantes del frontend | `SistemaEscolar.ArchitectureTests`, `bun run qa:init-report` |
 | Revisión humana 1 | `odd:approve` en terminal interactiva, ligado a la huella de `intent.md` | `bun run odd:approve` |
 | Revisión humana 2 | PR revisado por una persona; los agentes no pueden fusionar | `.github/workflows/odd-ci.yml` + hook de comandos |
 | Memoria y ADR | `adr:check` sobre el diff decide si hace falta ADR; `spec:archive` no cierra sin él | `.agents/memory/` |

@@ -143,6 +143,21 @@ export function diffTextSince(base: string | null, extension: string): string {
   return [tracked, ...untracked].join('\n');
 }
 
+/** Números de línea agregados o modificados en un archivo desde la base; `null` = archivo nuevo (todas sus líneas). */
+export function changedLinesSince(base: string | null, file: string): Set<number> | null {
+  const tracked = git(['ls-files', '--error-unmatch', file]).status === 0;
+  if (!tracked) return null;
+  const diff = git(['diff', '-U0', base ?? 'HEAD', '--', file]).stdout;
+  if (base && git(['cat-file', '-e', `${base}:${file}`]).status !== 0) return null;
+  const lines = new Set<number>();
+  for (const hunk of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const start = Number(hunk[1]);
+    const count = hunk[2] === undefined ? 1 : Number(hunk[2]);
+    for (let i = 0; i < count; i++) lines.add(start + i);
+  }
+  return lines;
+}
+
 /** ¿Es un archivo de prueba (oráculo)? */
 export function isTestFile(filePath: string): boolean {
   const p = filePath.replace(/\\/g, '/');

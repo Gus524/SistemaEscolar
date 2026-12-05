@@ -35,4 +35,4 @@ Al revisar el repositorio se encontró que:
   - Los hooks de terminal son heurísticos: un agente que ofusque un comando podría evadirlos; por eso las compuertas finales (huellas, pruebas, CI, revisión humana) no dependen de ellos.
   - Cambiar la gobernanza desde Claude Code requiere `ODD_GOVERNANCE_MAINTENANCE=1` al iniciar la sesión, o editarla fuera del agente.
   - La suite unitaria del frontend no compila hoy (14 de 30 specs sin imports de Vitest); el CI solo construye el frontend y las tareas TDD de frontend quedan bloqueadas hasta corregirla.
-  - La cobertura se exige sobre el código modificado (80 %), no sobre todo el repositorio, cuya línea base es baja.
+  - La cobertura se exige sobre las líneas modificadas por la tarea (80 %), no sobre todo el repositorio, cuya línea base es baja.

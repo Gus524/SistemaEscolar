@@ -78,16 +78,27 @@ describe('cobertura del código modificado', () => {
     <class name="Domain.Entities.Alumno" filename="Domain/Entities/Alumno.cs"><lines><line number="5" hits="0"/></lines></class>
   </classes></package></packages></coverage>`;
 
+  const grupo = 'backend/SistemaEscolarBack/Domain/Entities/GrupoHorario.cs';
+
   test('agrega líneas por archivo sin duplicar las de métodos', () => {
     const report = parseCobertura(xml);
     expect(report.sources).toEqual(['/repo/backend/SistemaEscolarBack/']);
-    expect(report.files.find((f) => f.filename.endsWith('GrupoHorario.cs'))).toMatchObject({ coverable: 4, covered: 3 });
+    const lines = report.files.find((f) => f.filename.endsWith('GrupoHorario.cs'))!.lines;
+    expect([...lines.entries()]).toEqual([[10, true], [11, true], [12, false], [13, true]]);
   });
 
-  test('calcula solo sobre los archivos cambiados', () => {
-    const result = computeChangedCoverage(parseCobertura(xml), ['backend/SistemaEscolarBack/Domain/Entities/GrupoHorario.cs'], '/repo');
-    expect(result.pct).toBe(75);
-    expect(computeChangedCoverage(parseCobertura(xml), ['backend/SistemaEscolarBack/Domain/Entities/Inexistente.cs'], '/repo').pct).toBeNull();
+  test('archivo nuevo: cuentan todas sus líneas ejecutables', () => {
+    expect(computeChangedCoverage(parseCobertura(xml), [{ path: grupo, lines: null }], '/repo').pct).toBe(75);
+  });
+
+  test('archivo modificado: solo cuentan las líneas cambiadas (diff coverage)', () => {
+    expect(computeChangedCoverage(parseCobertura(xml), [{ path: grupo, lines: new Set([10, 11, 50]) }], '/repo').pct).toBe(100);
+    expect(computeChangedCoverage(parseCobertura(xml), [{ path: grupo, lines: new Set([12]) }], '/repo').pct).toBe(0);
+    expect(computeChangedCoverage(parseCobertura(xml), [{ path: grupo, lines: new Set([99]) }], '/repo').pct).toBeNull();
+  });
+
+  test('archivos fuera del reporte no cuentan', () => {
+    expect(computeChangedCoverage(parseCobertura(xml), [{ path: 'backend/SistemaEscolarBack/Domain/Entities/Inexistente.cs', lines: null }], '/repo').pct).toBeNull();
   });
 });
 
