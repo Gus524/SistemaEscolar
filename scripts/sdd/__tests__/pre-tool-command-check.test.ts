@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { evaluateCommand } from '../hooks/pre-tool-command-check';
+import { makeStateRoot, removeDir } from './helpers';
 
 const denied = (cmd: string, oraclesLocked = false) => evaluateCommand(cmd, { oraclesLocked }).decision === 'deny';
 
@@ -49,8 +50,15 @@ describe('hook de comandos: reglas', () => {
 });
 
 describe('hook de comandos: formatos de entrada', () => {
-  const runHook = (payload: unknown) =>
-    Bun.spawnSync(['bun', 'run', 'scripts/sdd/hooks/pre-tool-command-check.ts'], { stdin: new TextEncoder().encode(JSON.stringify(payload)) });
+  const runHook = (payload: unknown) => {
+    const root = makeStateRoot();
+    const proc = Bun.spawnSync(['bun', 'run', 'scripts/sdd/hooks/pre-tool-command-check.ts'], {
+      env: { ...process.env, ODD_STATE_ROOT: root },
+      stdin: new TextEncoder().encode(JSON.stringify(payload)),
+    });
+    removeDir(root);
+    return proc;
+  };
 
   test('Claude Code: bloquea con exit 2 y motivo en stderr', () => {
     const r = runHook({ tool_name: 'Bash', tool_input: { command: 'git merge develop' } });
