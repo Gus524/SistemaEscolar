@@ -29,7 +29,7 @@ description: Estrategia de pruebas del backend real con xUnit, FluentAssertions 
 3. **Nombre:** `Metodo_Escenario_DebeResultado` (p. ej. `AgregarMateria_GrupoSinCupo_DebeLanzarExcepcion`), como las pruebas existentes.
 4. **Casos borde obligatorios:** nulos, cero, límites y el caso feliz.
 5. **Una prueba por regla del `intent.md`:** cada invariante y criterio de aceptación tiene al menos una prueba.
-6. **En fase RED las pruebas deben compilar y fallar por la razón correcta** (la regla no existe o no se cumple), no por un error de compilación.
+6. **En fase RED las pruebas fallan por la razón correcta:** la regla no se cumple (falla de aserción) o usa una firma nueva declarada en la sección 3 de `intent.md` que todavía no existe (falla de compilación). Cualquier otro error de compilación no es un RED válido.
 
 ### 3. Ejecución
 

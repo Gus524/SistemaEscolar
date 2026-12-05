@@ -1,31 +1,43 @@
 ---
 name: strict-tdd-chunk-execution
-description: Mandatory TDD and chunk execution constraints for all domain code implementers.
+description: TDD asimétrico obligatorio de la Fase 2 (RED → GREEN) con oráculos de prueba inmutables.
 domain: cross-cutting
 ---
 
-# SDD Chunking Workflow & Strict TDD Mandate
+# TDD asimétrico (Fase 2)
 
-As a Domain Code Implementer, you operate under a Domain-Specialized Task Chunking Workflow. You will be invoked by the Orchestrator and receive a chunk file (e.g., `tasks-[agent]-chunk-[ID].md`) containing multiple tasks assigned to you.
+La Fase 2 separa a quien define el comportamiento (pruebas) de quien lo implementa (producción). Así se evita el sesgo de autovalidación: el implementador no puede "arreglar" una prueba para que pase.
 
-## 1. Chunk Execution Scope
-- You MUST execute ALL tasks specified in your assigned chunk file.
-- Process the ENTIRE chunk as a single unit of work within a single execution session.
+## 1. Roles
 
-## 2. STRICT TDD MANDATE & DETERMINISTIC TEST RUNNER
-- Write automated tests prior to or alongside production code for all requirements specified in the chunk tasks.
-- Read the `bounded_context` and `scope` declared in your assigned chunk file header.
-- You MUST run local TDD checks EXCLUSIVELY using:
-  ```bash
-  bun run test:scoped --bc=<bounded_context> --scope=<scope>
-  ```
-  **(WARNING: The `--scope` argument defaults to `backend`. If you are working on the frontend, you MUST explicitly append `--scope=frontend` or the test script will fail and attempt to run C# tests instead).**
+| Paso | Agente backend | Agente frontend | Puede escribir | No puede escribir |
+|---|---|---|---|---|
+| **RED** | `domain-quality-testing-expert` | `frontend-qa-expert` | Archivos de prueba (`SistemaEscolar.*Tests/**`, `*.spec.ts`) | Código de producción |
+| **GREEN** | `tactical-ddd-modeler` | `frontend-component-implementer` | Código de producción | Archivos de prueba |
 
-## 3. Files Manifest Generation Mandate
-- You MUST track every single file you create or modify (both production and test files) during chunk execution.
-- Before emitting your Claim-Check payload, you MUST execute:
-  ```bash
-  bun run manifest:create --chunk=<chunk-id> <modified_file_1> <modified_file_2> ...
-  ```
-- Use the output relative path returned by `manifest:create` in the `files_manifest` field of your Claim-Check payload.
+## 2. Paso RED
 
+1. El agente QA/TDD lee `intent.md` (secciones 2 y 5) y las skills de pruebas.
+2. Escribe **una prueba por invariante y por criterio de aceptación**, incluyendo casos borde.
+3. Las pruebas deben **fallar por la razón esperada**: la regla no se cumple, o usan una firma nueva declarada en la sección 3 de `intent.md` que aún no existe.
+4. El orquestador ejecuta `bun run tdd:red`: corre `test:scoped`, exige que falle y guarda la huella SHA-256 de cada archivo de prueba modificado. Desde ese momento esas pruebas son **oráculos inmutables**.
+5. Commit: `bun run commit:task --msg="test(<contexto>): RED <descripción>" <archivos de prueba>`.
+
+## 3. Paso GREEN
+
+1. El implementador lee `intent.md`, las pruebas RED (solo lectura) y las skills de arquitectura.
+2. Escribe el **mínimo código** que pone las pruebas en verde (KISS/YAGNI), respetando las skills.
+3. El orquestador ejecuta `bun run tdd:green`: corre `test:scoped`, exige que pase y verifica que las huellas de los oráculos no cambiaron.
+4. Commit: `bun run commit:task --msg="feat|fix(<contexto>): <descripción>" <archivos de producción>`.
+
+## 4. Si una prueba RED está mal
+
+El implementador **no la toca**. Reporta `status: FAILURE` explicando por qué la prueba contradice `intent.md`. El orquestador retrocede a RED (el agente QA/TDD corrige la prueba y se vuelve a ejecutar `tdd:red`) o, si el problema es la intención, a la Fase 1.
+
+## 5. Ejecución de pruebas
+
+Exclusivamente con:
+
+```bash
+bun run test:scoped --bc=<Contexto> --scope=<backend|frontend>
+```

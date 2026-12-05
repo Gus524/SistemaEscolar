@@ -1,50 +1,49 @@
 ---
 name: memory-bank-protocol
-description: Dynamic Learning Protocol for Lessons Learned. Dictates how the Orchestrator records concise anti-patterns.
+description: Protocolo de memoria viva (lecciones aprendidas) y su relación con los ADR decididos por adr:check.
 domain: cross-cutting
 ---
 
-# Dynamic Learning Protocol (Lessons Learned)
+# Protocolo de memoria viva
 
-The Orchestrator maintains a dynamic Memory Bank of Lessons Learned to prevent repeating anti-patterns.
+El orquestador mantiene un banco de lecciones para no repetir anti-patrones, y un registro de decisiones (ADR) para los cambios con impacto arquitectónico.
 
-## 1. Retrospective Initialization
-- **Mandatory First Step:** Before designing architecture (State 1), check the memory files applicable to your declared `SCOPE` (e.g., `/.agents/memory/global-lessons-learned.md` and the scope-specific files).
+## 1. Lectura al iniciar
 
-## 2. Dynamic Learning Protocol (Correction Interrupt Invariant)
-**FIRST-TOOL CORRECTION INVARIANT:** Whenever the Developer issues an architectural correction, points out a phase skip, or identifies a code/design anti-pattern:
-- **Mandatory Sequence:** Execute `replace_file_content` or `write_to_file` to commit the lesson update prior to executing any code edits, phase advancements, or conversational responses.
+Antes de la Fase 1, lee las memorias del alcance declarado:
+- Siempre: `/.agents/memory/global-lessons-learned.md`.
+- `backend` o `fullstack`: `/backend/.agents/memory/design-implementation-lessons.md` y `/backend/.agents/memory/qa-testing-lessons.md`.
+- `frontend` o `fullstack`: `/frontend/.agents/memory/design-implementation-lessons.md` y `/frontend/.agents/memory/qa-testing-lessons.md`.
+- Si el cambio toca algo ya decidido: `bun run search:adr "<palabra clave>"`.
 
-### Automated Target Selection (Scope Routing)
-Determine the target memory file based on the precise nature of the correction. DO NOT ask the developer for the scope.
+## 2. Correcciones del desarrollador (lección primero)
 
-**1. Global / Pipeline Flow Rules (`/.agents/memory/global-lessons-learned.md`)**
-Use this EXCLUSIVELY when the developer corrects your execution of the SDD Pipeline itself. Examples:
-- Workflow violations (e.g., skipping a state, writing code before design).
-- Phase-specific anti-patterns (e.g., proposing an architecture without defining edge cases in State 3).
-*DO NOT use this global file for programming languages, frameworks, or domain logic.*
+Cuando el desarrollador corrige una decisión, señala un salto de fase o un anti-patrón, **la primera acción del turno es registrar la lección**, antes de editar código o avanzar de fase.
 
-**2. Backend Domain & Code (`SCOPE: backend` or `fullstack` backend phase):**
-   - Design/Code issues: `/backend/.agents/memory/design-implementation-lessons.md`
-   - QA/Testing issues: `/backend/.agents/memory/qa-testing-lessons.md`
+Destino según el tipo de corrección (no preguntes al desarrollador):
+1. **Flujo ODD** (fases, compuertas, delegación): `/.agents/memory/global-lessons-learned.md`. Nunca lecciones de lenguaje o dominio aquí.
+2. **Backend:** diseño o código → `/backend/.agents/memory/design-implementation-lessons.md`; pruebas → `/backend/.agents/memory/qa-testing-lessons.md`.
+3. **Frontend:** diseño o código → `/frontend/.agents/memory/design-implementation-lessons.md`; pruebas → `/frontend/.agents/memory/qa-testing-lessons.md`.
 
-**3. Frontend Domain & Code (`SCOPE: frontend` or `fullstack` frontend phase):**
-   - Design/Code issues: `/frontend/.agents/memory/design-implementation-lessons.md`
-   - QA/Testing issues: `/frontend/.agents/memory/qa-testing-lessons.md`
-
-### Entry Structure
-Perform a lazy-load write (append). Keep descriptions to the absolute minimum.
+Formato (agregar al final, breve):
 
 ```markdown
-### Lesson: <Short Title>
-- **Context**: <Component/Layer>
-- **Anti-Pattern**: <Specific incorrect behavior>
-- **Corrected**: <Mandatory solution>
+### Lección: <título corto>
+- **Contexto**: <componente o capa>
+- **Anti-patrón**: <conducta incorrecta concreta>
+- **Corrección**: <conducta obligatoria>
 ```
 
-- Acknowledge this update to the Developer: *"I have recorded this lesson in `<target-memory-file.md>`."*
+Después avisa: "Registré esta lección en `<archivo>`."
 
-## 3. Progressive Memory Escalation Lifecycle
-1. **Tier 1 (Lesson Learned)**: Initial concise recording in the target `lessons.md` file.
-2. **Tier 2 (Skill Promotion)**: If an agent repeats an existing Tier 1 anti-pattern, propose promoting the lesson to a dedicated Skill (`skills/<pattern-name>.md`). Use `ask_question` to PAUSE AND WAIT for approval before creating the file.
-3. **Tier 3 (Rule Promotion)**: If an agent repeats an anti-pattern despite a Tier 2 Skill, propose escalating to an immutable Rule (`rules/<rule-name>.md`). Use `ask_question` to PAUSE AND WAIT for approval before creating the file.
+## 3. Escalamiento
+
+1. **Nivel 1 – Lección:** primera vez.
+2. **Nivel 2 – Skill:** si un agente repite una lección existente, propón convertirla en skill y espera aprobación.
+3. **Nivel 3 – Regla:** si se repite pese a la skill, propón una regla en `rules/` y espera aprobación.
+
+## 4. ADR (Fase 4)
+
+La necesidad de ADR **no la decide el agente**: la decide `bun run adr:check` sobre el diff de la tarea.
+- `ADR_REQUIRED`: crea `/.agents/memory/adrs/ADR-<NNN>-<slug>.md` con el formato de `/.agents/memory/adrs/README.md`, valídalo con `bun run verify:artifact <ruta> adr` y agrégalo al índice. `spec:archive` no cierra la tarea sin él (o sin `--no-adr-reason` aprobado por una persona).
+- `ADR_OPTIONAL`: solo registra lecciones si hubo hallazgos.

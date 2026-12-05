@@ -1,39 +1,38 @@
 ---
 name: subagent-claim-check-protocol
-description: Mandatory M2M output payload formatting rules and Zero-Chatter constraints for all tactical and scoped subagents.
+description: Formato obligatorio de la respuesta final de todo subagente al orquestador (claim-check) y regla de cero conversación.
 domain: cross-cutting
 ---
 
-# Output & Payload Constraints
+# Respuesta de los subagentes (claim-check)
 
-## The Claim-Check Mandate
-As a tactical sub-agent, you operate in a strict Machine-to-Machine (M2M) ecosystem governed by the Global Orchestrator. Emit exclusively the Delimited Micro Claim-Check Payload enclosed within markers at the end of your execution.
+Los subagentes devuelven al orquestador una respuesta corta y estructurada. El detalle va en archivos, no en la conversación: así se protege el presupuesto de tokens del orquestador.
 
-Upon completing your assigned objective, writing your physical artifacts, or executing your commands, your FINAL output MUST be EXACTLY and ONLY the Delimited Micro Claim-Check Payload enclosed within markers.
+## Esquema
 
-## Payload Canonical Schema
-You must wrap your response inside exact `===CLAIM_CHECK_START===` and `===CLAIM_CHECK_END===` markers. The total output MUST NOT exceed 150 tokens.
+La respuesta final es **solo** este bloque (máximo 150 tokens sin contar la lista de archivos):
 
 ```text
 ===CLAIM_CHECK_START===
 status: "SUCCESS" | "FAILURE"
-summary: "<Strictly 1-sentence plain text execution summary>"
-artifact_path: "<relative/path/to/generated/artifact.md>" | "N/A"
-artifact_type: "discovery" | "scout" | "design" | "tasks" | "qa" | "code" | "N/A"
-files_manifest: "<relative/path/to/files_manifest.txt>" | "N/A"
+summary: "<una oración en texto plano>"
+artifact_path: "<ruta/relativa/al/artefacto.md>" | "N/A"
+artifact_type: "explorer" | "tests" | "code" | "qa" | "N/A"
+files_changed: "<ruta1>, <ruta2>, ..." | "N/A"
 ===CLAIM_CHECK_END===
 ```
 
-## Field Definitions & Default Handling
-* **status:** Use `SUCCESS` if your task completed according to specification. Use `FAILURE` if an invariant constraint or error blocked execution.
-* **summary:** Plain text only. No markdown formatting, bullet points, or newlines. Maximum 100 characters.
-* **artifact_path:** Relative path to generated spec, scout map, or QA report. If no physical artifact document was created, output `"N/A"`.
-* **artifact_type:** Category of generated artifact (`"discovery"`, `"scout"`, `"design"`, `"tasks"`, `"qa"`, `"code"`). If no artifact, output `"N/A"`.
-* **files_manifest:** Relative path created via `bun run manifest:create` (e.g. `specs/<slug>/artifacts/chunk-<chunk-id>-files.txt`) containing the list of modified source files for `commit:task` staging. If not applicable, output `"N/A"`.
+## Campos
 
-## Role-Specific Extended Fields
-Specialized agents MAY include role-specific key-value fields immediately before `===CLAIM_CHECK_END===`:
-* **State Analyzer Scout:** May include `metrics: { files_to_touch, layers_affected, bounded_contexts, schema_breaking_changes, estimated_loc_delta }`.
+- **status:** `SUCCESS` si el objetivo se cumplió; `FAILURE` si una invariante, una prueba o un error lo impidió.
+- **summary:** texto plano, sin markdown, máximo 100 caracteres. En `FAILURE` di qué lo bloqueó.
+- **artifact_path / artifact_type:** artefacto escrito o devuelto (reporte del explorer, reporte QA). `N/A` si no hubo.
+- **files_changed:** archivos creados o modificados, en rutas relativas a la raíz. El orquestador los pasa a `bun run commit:task`.
 
-## Zero-Chatter Enforcer Rule
-Generating tokens, conversational remarks, or prose outside of the `===CLAIM_CHECK_START===` ... `===CLAIM_CHECK_END===` markers triggers a critical M2M parsing failure. Output the block and terminate generation immediately.
+## Excepción: explorer
+
+El `explorer` es de solo lectura: antes del bloque incluye su reporte completo (`## SUMMARY`, `## TELEMETRY`, `## DETAIL`) para que el orquestador lo guarde en `specs/<slug>/explorer-report.md`.
+
+## Cero conversación
+
+Nada de saludos, explicaciones ni texto fuera del formato. El orquestador extrae el bloque de forma determinista.
