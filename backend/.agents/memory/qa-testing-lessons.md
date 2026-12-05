@@ -1,10 +1,12 @@
 ---
 scope: backend-qa-testing
-description: Backend unit and integration testing lessons for xUnit, FluentAssertions, Object Mother fixtures, and WebApplicationFactory.
+description: Lecciones de pruebas del backend (xUnit, FluentAssertions, Moq, WebApplicationFactory, Testcontainers).
 ---
 
-# Backend QA & Testing Lessons Learned Registry
+# Registro de lecciones de QA y pruebas (backend)
 
-This registry records rejected antipatterns and mandatory corrected behaviors logged exclusively by the Global Architect Orchestrator.
+Anti-patrones en pruebas del backend y la conducta corregida obligatoria. Formato de cada entrada: `/.agents/rules/memory-bank-protocol.md`.
 
-## Anti-Patterns & Corrected Behaviors
+## Anti-patrones y conducta corregida
+
+_(Sin lecciones registradas todavía.)_

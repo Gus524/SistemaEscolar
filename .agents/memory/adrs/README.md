@@ -1,10 +1,23 @@
-# Architecture Decision Records (ADR) Index
+# Índice de Architecture Decision Records (ADR)
 
-This directory contains immutable records of historical developer overrides and accepted technical debt.
+Registros inmutables de decisiones arquitectónicas del SistemaEscolar. Cada ADR nuevo se agrega aquí con una línea.
 
-## Index
+`bun run adr:check` decide si un cambio exige ADR. Si lo exige, `bun run spec:archive` no cierra la tarea hasta que haya un ADR nuevo o actualizado en esta carpeta y referenciado en este índice (o una justificación humana con `--no-adr-reason`).
 
-- [ADR-001](ADR-001-domain-error-architecture.md): Migración a la Arquitectura de Errores de Dominio Fuertemente Tipados
-- [ADR-002](ADR-002-open-host-service-proyeccion-producto-port.md): Open Host Service Port Interface para Proyección Actuarial de Productos en BC Productos
-- [ADR-003](ADR-003-minimal-api-migration.md): Migración de Controladores MVC a .NET 10 Minimal APIs
-- [ADR-004](ADR-004-global-frontend-architecture.md): Global Frontend Architecture & Ubiquitous Language Enforcement
+## Formato obligatorio
+
+Archivo `ADR-XXX-<slug-corto>.md` con estas secciones (las valida `bun run verify:artifact <ruta> adr`):
+
+```markdown
+# ADR-XXX: <Título>
+- **Fecha:** AAAA-MM-DD
+- **Estado:** Aceptado | Reemplazado por ADR-YYY
+
+## Contexto
+## Decisión
+## Consecuencias
+```
+
+## Índice
+
+_(Sin ADRs registrados todavía.)_
