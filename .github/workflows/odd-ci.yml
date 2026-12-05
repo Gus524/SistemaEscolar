@@ -1,0 +1,50 @@
+name: ODD CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+jobs:
+  gobernanza:
+    name: Gobernanza del entorno agéntico
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Linter de agentes, skills y reglas
+        run: bun run lint:agents
+      - name: Pruebas de los scripts deterministas
+        run: bun run test:governance
+      - name: Impacto arquitectónico (informativo)
+        run: bun run adr:check --base=origin/${{ github.base_ref || 'develop' }}
+
+  backend:
+    name: Backend (build, unitarias y arquitectura)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet build backend/SistemaEscolarBack/SistemaEscolarBack.sln -nologo
+      - name: Pruebas unitarias
+        run: dotnet test backend/SistemaEscolarBack/SistemaEscolar.UnitTests/SistemaEscolar.UnitTests.csproj --no-build -nologo
+      - name: Pruebas de arquitectura (regla de dependencia)
+        run: dotnet test backend/SistemaEscolarBack/SistemaEscolar.ArchitectureTests/SistemaEscolar.ArchitectureTests.csproj --no-build -nologo
+
+  frontend:
+    name: Frontend (build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/SistemaEscolarFront
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx ng build

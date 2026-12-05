@@ -48,9 +48,13 @@ export function flag(args: ParsedArgs, name: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-/** Raíz donde viven `.sdd/` y `specs/`. Las pruebas la redirigen con ODD_STATE_ROOT. */
+/**
+ * Raíz donde viven `.sdd/` y `specs/`. Las pruebas la redirigen con ODD_STATE_ROOT; dentro de Claude Code
+ * se usa CLAUDE_PROJECT_DIR para que un hook ejecutado desde una subcarpeta encuentre el mismo estado.
+ */
 export function stateRoot(): string {
-  return process.env.ODD_STATE_ROOT ? path.resolve(process.env.ODD_STATE_ROOT) : process.cwd();
+  const root = process.env.ODD_STATE_ROOT ?? process.env.CLAUDE_PROJECT_DIR;
+  return root ? path.resolve(root) : process.cwd();
 }
 
 export function repoRoot(): string {
