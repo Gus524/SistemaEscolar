@@ -43,7 +43,7 @@ public class ValidarReinscripcionCommandHandler(
 
         foreach (var grupo in grupoHorarioPropuesto)
         {
-            if (grupo.Disponibles < 1)
+            if (!grupo.TieneCupoDisponible())
                 throw new ApiException(
                     $"No hay cupo disponible en el grupo: ${grupo.Semestre}${grupo.AbrCarr}{grupo.Turno}{grupo.NoGrupo} con numero de materia: ${grupo.NoMateria}");
             

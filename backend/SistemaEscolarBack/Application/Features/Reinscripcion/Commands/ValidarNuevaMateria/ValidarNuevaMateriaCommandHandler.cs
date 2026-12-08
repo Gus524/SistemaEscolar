@@ -29,8 +29,10 @@ public class ValidarNuevaMateriaCommandHandler(
             await reinscripcionRepository.GetNuevoHorarioValidacion(
                 identificadorGenerator.GetGrupoMateria(materia)
             ) ?? throw new KeyNotFoundException("La materia no existe.");
-        
-        if (grupoSolicitado.Disponibles < 1)
+
+        var nuevoGrupo = mapper.Map<GrupoHorario>(grupoSolicitado);
+
+        if (!nuevoGrupo.TieneCupoDisponible())
             throw new ApiException("No hay cupos disponibles para inscribir la materia.");
 
         var alumno = await alumnoRepository.FirstOrDefaultAsync(new AlumnoAgregateEstadoTrayectoriaSpecification(boleta),
@@ -52,7 +54,6 @@ public class ValidarNuevaMateriaCommandHandler(
         var gruposExistentes = mapper.Map<List<GrupoHorario>>(grupoHorarioActual);
 
         var horarioPropuesta = gruposExistentes.Select(HorarioTemporal.FromGrupoHorarioEntity).ToList().AsReadOnly();
-        var nuevoGrupo = mapper.Map<GrupoHorario>(grupoSolicitado);
         var materiaNueva = HorarioTemporal.FromGrupoHorarioEntity(nuevoGrupo);
 
         return horarioPropuesta.Any(horario => horario.ComprobarEmpalme(materiaNueva))

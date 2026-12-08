@@ -61,4 +61,9 @@ public class GrupoHorario
     public virtual ICollection<InscripcionDetalle> InscripcionDetalle { get; set; } = new List<InscripcionDetalle>();
 
     public virtual MapaCurricular MapaCurricular { get; set; } = null!;
+
+    /// <summary>
+    /// Un cupo nulo o no inicializado se considera sin disponibilidad para evitar inscripciones sin lugares confirmados.
+    /// </summary>
+    public bool TieneCupoDisponible() => Disponibles is >= 1;
 }
