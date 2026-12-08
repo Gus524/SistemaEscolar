@@ -54,6 +54,7 @@ describe('adr:check (detect-arch-impact)', () => {
 
   test('archivos de gobernanza: gobernanza; specs/ se ignora', () => {
     expect(ids(impact(['.agents/rules/global-orchestration.md', 'CLAUDE.md']))).toEqual(['gobernanza']);
+    expect(ids(impact(['.gemini/settings.json', 'GEMINI.md', '.githooks/pre-commit', '.github/copilot-instructions.md']))).toEqual(['gobernanza']);
     expect(impact(['specs/cupo/intent.md']).verdict).toBe('ADR_OPTIONAL');
   });
 

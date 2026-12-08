@@ -7,8 +7,8 @@ const INVALID_PHASE = /\b(Fase|Phase|State)\s+([5-9])\b/;
 /** Términos del proyecto anterior que no deben aparecer en la gobernanza de este repositorio. */
 const LEGACY_TERM = /\b(fideicomisos?|genexus|nx|mapperly|nsubstitute|hospitalcentral)\b|nx\.json|fideicomisos-web/i;
 
-export const GOVERNANCE_DIRS = ['.agents', 'backend/.agents', 'frontend/.agents', '.claude'];
-export const GOVERNANCE_FILES = ['AGENTS.md', 'CLAUDE.md'];
+export const GOVERNANCE_DIRS = ['.agents', 'backend/.agents', 'frontend/.agents', '.claude', '.gemini'];
+export const GOVERNANCE_FILES = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md'];
 
 export function validateOddContent(filePath: string, content: string): LintError[] {
   const errors: LintError[] = [];

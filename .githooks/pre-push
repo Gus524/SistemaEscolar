@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+set -eu
+
+if ! command -v bun >/dev/null 2>&1; then
+  echo "[GOBERNANZA/GIT] 'bun' no está en PATH; instala Bun >= 1.3 para ejecutar los controles ODD." >&2
+  exit 1
+fi
+
+exec bun scripts/sdd/hooks/git-guard.ts pre-push

@@ -39,12 +39,19 @@ Repositorio del **SistemaEscolar** (backend .NET 8 + frontend Angular 20). El de
 | `/.agents/knowledge/`, `/backend/.agents/knowledge/`, `/frontend/.agents/knowledge/` | Hechos del repositorio: contextos, stack, arquitectura |
 | `/.agents/memory/` y `*/memory/` | Lecciones aprendidas y ADRs |
 | `/scripts/sdd/` | Scripts deterministas (`bun run <script>`, lista en `package.json`) |
+| `/.githooks/` | Git hooks universales (`pre-commit`, `pre-push`), activados con `bun run hooks:install` |
 | `/specs/` | Artefactos de cada tarea (`context.md`, `intent.md`, reportes) |
 | `/docs/odd/` | Guía de uso para personas |
 
-## 5. Vocabulario de herramientas y modelos
+## 5. Vocabulario de herramientas, adaptadores y modelos
 
-Los agentes declaran capacidades genéricas; cada herramienta las traduce a las suyas (Claude Code: ver `CLAUDE.md`).
+Los agentes declaran capacidades genéricas; cada herramienta las traduce mediante un adaptador delgado sin duplicar reglas:
+
+- **OpenAI Codex / GPT / OpenCode / Antigravity / Cursor:** leen `AGENTS.md` directamente.
+- **Claude Code:** `CLAUDE.md` + `.claude/`.
+- **Gemini CLI:** `GEMINI.md` + `.gemini/settings.json`.
+- **GitHub Copilot:** `.github/copilot-instructions.md`.
+- **Barrera universal (cualquier cliente):** activa `.githooks/` con `bun run hooks:install`.
 
 - `read_files`, `search_files`: leer y buscar en el repositorio.
 - `edit_files`: crear y modificar archivos.

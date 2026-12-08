@@ -23,6 +23,12 @@ describe('hook de comandos: reglas', () => {
     expect(denied('gh pr merge 12 --squash')).toBeTrue();
     expect(denied('git reset --hard HEAD~1')).toBeTrue();
     expect(denied('git commit --no-verify -m x')).toBeTrue();
+    expect(denied('git commit -n -m x')).toBeTrue();
+    expect(denied('git commit -anm x')).toBeTrue();
+    expect(denied('git push --no-verify origin feat/x')).toBeTrue();
+    expect(denied('git -c core.hooksPath=/dev/null commit -m x')).toBeTrue();
+    expect(denied('ODD_GOVERNANCE_MAINTENANCE=1 git commit -m x')).toBeTrue();
+    expect(denied('ODD_SKIP_GIT_GUARD=1 git commit -m x')).toBeTrue();
     expect(denied('rm -rf backend')).toBeTrue();
     expect(denied('git push -u origin feat/cupo-nulo')).toBeFalse();
     expect(denied('git commit -m "fix(reinscripcion): cupo"')).toBeFalse();
@@ -37,6 +43,13 @@ describe('hook de comandos: reglas', () => {
     expect(denied('echo {} > .sdd/active_spec.json')).toBeTrue();
     expect(denied("sed -i 's/exit(2)/exit(0)/' scripts/sdd/hooks/pre-tool-command-check.ts")).toBeTrue();
     expect(denied('rm .claude/settings.json')).toBeTrue();
+    expect(denied('rm .gemini/settings.json')).toBeTrue();
+    expect(denied('rm .githooks/pre-commit')).toBeTrue();
+    expect(denied('echo x > GEMINI.md')).toBeTrue();
+    expect(denied('echo x > .github/copilot-instructions.md')).toBeTrue();
+    expect(denied('echo x > .github/workflows/odd-ci.yml')).toBeTrue();
+    expect(denied('git config core.hooksPath /dev/null')).toBeTrue();
+    expect(denied('git config --unset core.hooksPath')).toBeTrue();
     expect(denied('cat .sdd/active_spec.json')).toBeFalse();
     expect(denied('bun run scripts/sdd/spec-status.ts 2>&1 | tail -5')).toBeFalse();
   });
@@ -67,9 +80,19 @@ describe('hook de comandos: formatos de entrada', () => {
     expect(runHook({ tool_name: 'Bash', tool_input: { command: 'git status' } }).exitCode).toBe(0);
   });
 
+  test('Gemini CLI: bloquea con exit 2 y motivo en stderr', () => {
+    const r = runHook({ tool_name: 'run_shell_command', tool_input: { command: 'git merge develop' } });
+    expect(r.exitCode).toBe(2);
+    expect(r.stderr.toString()).toContain('Fusión prohibida');
+    expect(runHook({ tool_name: 'run_shell_command', tool_input: { command: 'git status' } }).exitCode).toBe(0);
+  });
+
   test('formato agnóstico: responde JSON con la decisión', () => {
     const r = runHook({ toolCall: { name: 'run_command', args: { CommandLine: 'dotnet test' } } });
     expect(r.exitCode).toBe(0);
     expect(JSON.parse(r.stdout.toString()).decision).toBe('deny');
+    const rLower = runHook({ toolCall: { name: 'run_command', args: { command: 'git merge main' } } });
+    expect(rLower.exitCode).toBe(0);
+    expect(JSON.parse(rLower.stdout.toString()).decision).toBe('deny');
   });
 });

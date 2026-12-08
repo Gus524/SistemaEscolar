@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "check:env": "bun --version && dotnet --version && node --version",
+    "hooks:install": "git config core.hooksPath .githooks",
     "spec:init": "bun run scripts/sdd/spec-init.ts",
     "spec:status": "bun run scripts/sdd/spec-status.ts",
     "phase:advance": "bun run scripts/sdd/phase-advance.ts",

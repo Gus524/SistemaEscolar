@@ -17,9 +17,10 @@ Al revisar el repositorio se encontró que:
 ## Decisión
 
 1. **Flujo ODD de 5 fases** (0 a 4) con compuertas en `scripts/sdd/` y dos aprobaciones humanas.
-2. **Fuente única agnóstica** (`AGENTS.md` + `.agents/`) y **capa delgada para Claude Code** (`CLAUDE.md`, `.claude/agents`, `.claude/commands`, `.claude/settings.json`).
+2. **Fuente única agnóstica** (`AGENTS.md` + `.agents/`) con **adaptadores delgados por cliente** (`CLAUDE.md`/`.claude/`, `GEMINI.md`/`.gemini/`, `.github/copilot-instructions.md`) y **Git hooks universales** (`.githooks/` activados con `bun run hooks:install`) para garantizar bloqueos deterministas incluso en herramientas sin hooks `PreToolUse` (como Codex/GPT o GitHub Copilot).
 3. **Controles deterministas que bloquean**, no solo instrucciones:
-   - hooks `PreToolUse` para comandos (`pre-tool-command-check`) y ediciones (`guard-edit`, por fase y por subagente);
+   - hooks `PreToolUse` / `BeforeTool` agnósticos para comandos (`pre-tool-command-check`) y ediciones (`guard-edit`, por fase y por subagente);
+   - Git hooks universales (`pre-commit` y `pre-push` vía `git-guard.ts`) que validan fase, oráculos RED, archivos protegidos y ramas protegidas independientemente del IDE o modelo;
    - huellas SHA-256 de `intent.md` (aprobación humana 1 con terminal interactiva) y de las pruebas RED (oráculos inmutables);
    - pruebas de arquitectura con NetArchTest (`SistemaEscolar.ArchitectureTests`);
    - `adr:check` + `spec:archive` para exigir ADR ante impacto arquitectónico;
@@ -33,6 +34,6 @@ Al revisar el repositorio se encontró que:
 - **Positivas:** las reglas críticas se cumplen aunque el modelo no obedezca; queda evidencia (telemetría, huellas, reportes QA) para el capítulo experimental; el entorno sigue siendo usable por otras herramientas vía `AGENTS.md`.
 - **Negativas / deuda aceptada:**
   - Los hooks de terminal son heurísticos: un agente que ofusque un comando podría evadirlos; por eso las compuertas finales (huellas, pruebas, CI, revisión humana) no dependen de ellos.
-  - Cambiar la gobernanza desde Claude Code requiere `ODD_GOVERNANCE_MAINTENANCE=1` al iniciar la sesión, o editarla fuera del agente.
+  - Cambiar la gobernanza requiere `ODD_GOVERNANCE_MAINTENANCE=1` (al commitear o al iniciar sesión de mantenimiento), o editarla fuera de los agentes.
   - La suite unitaria del frontend no compila hoy (14 de 30 specs sin imports de Vitest); el CI solo construye el frontend y las tareas TDD de frontend quedan bloqueadas hasta corregirla.
   - La cobertura se exige sobre las líneas modificadas por la tarea (80 %), no sobre todo el repositorio, cuya línea base es baja.

@@ -1,8 +1,8 @@
 import fs from 'node:fs';
-import path from 'node:path';
+import { relativeToProject } from '../lib/common';
 import { appendTelemetry } from '../lib/telemetry';
 
-/** PostToolUse: registra cada acción de la sesión y sus subagentes en .sdd/telemetry.jsonl. */
+/** PostToolUse / AfterTool: registra cada acción de la sesión y sus subagentes en .sdd/telemetry.jsonl. */
 function main() {
   let payload: any = {};
   try {
@@ -10,11 +10,14 @@ function main() {
   } catch {
     return;
   }
-  const input = payload.tool_input ?? {};
-  const projectDir = process.env.CLAUDE_PROJECT_DIR ?? payload.cwd ?? process.cwd();
-  const file = input.file_path ?? input.notebook_path;
-  const target = file ? path.relative(projectDir, path.resolve(projectDir, file)) : input.command ?? input.pattern ?? input.subagent_type ?? null;
-  appendTelemetry({ event: 'tool', tool: payload.tool_name, agent: payload.agent_type ?? 'main', target });
+  const input = payload.tool_input ?? payload.toolCall?.args ?? {};
+  const file = input.file_path ?? input.path ?? input.notebook_path ?? input.Path;
+  const target = file
+    ? relativeToProject(file, payload.cwd)
+    : input.command ?? input.CommandLine ?? input.pattern ?? input.subagent_type ?? null;
+  const tool = payload.tool_name ?? payload.toolCall?.name;
+  const agent = payload.agent_type ?? (process.env.ODD_AGENT_ROLE?.trim() || 'main');
+  appendTelemetry({ event: 'tool', tool, agent, target });
 }
 
 main();

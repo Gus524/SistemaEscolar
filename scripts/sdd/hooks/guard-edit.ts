@@ -1,12 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { isTestFile, PATHS } from '../lib/common';
+import { isTestFile, PATHS, relativeToProject } from '../lib/common';
 import { readActiveSpec, type ActiveSpecState } from '../spec-init';
 import { appendTelemetry } from '../lib/telemetry';
 
 /**
- * Guardián de ediciones (PreToolUse de Edit/Write/MultiEdit/NotebookEdit en Claude Code).
- * Decide por fase ODD y por subagente quién puede escribir qué. Bloquea con exit 2.
+ * Guardián de ediciones (PreToolUse / BeforeTool agnóstico).
+ *
+ * Formatos de entrada aceptados por stdin:
+ *  - Claude Code / Gemini CLI: { "tool_name": "Edit|write_file|replace", "tool_input": { "file_path" | "path": "..." } } → exit 2 + stderr.
+ *  - Agnóstico: { "toolCall": { "name": "edit_file", "args": { "Path" | "file_path" | "path": "..." } } } → JSON { decision, reason }.
  */
 
 export const RED_AGENTS = new Set(['domain-quality-testing-expert', 'frontend-qa-expert']);
@@ -16,8 +19,21 @@ export const GREEN_AGENTS: Record<string, string> = {
 };
 
 /** Controles que ningún agente puede editar. Una persona los cambia por PR (o con ODD_GOVERNANCE_MAINTENANCE=1). */
-const PROTECTED = ['.sdd/', '.claude/', 'scripts/sdd/', 'scripts/agent-lint/', '.agents/hooks.json', `${PATHS.backendDir}/SistemaEscolar.ArchitectureTests/`, '.github/workflows/'];
-const APP_CODE = [`${PATHS.backendDir}/`, `${PATHS.frontendDir}/`, 'database/'];
+export const PROTECTED_PATHS = [
+  '.sdd/',
+  '.claude/',
+  'CLAUDE.md',
+  '.gemini/',
+  'GEMINI.md',
+  '.githooks/',
+  '.github/copilot-instructions.md',
+  'scripts/sdd/',
+  'scripts/agent-lint/',
+  '.agents/hooks.json',
+  `${PATHS.backendDir}/SistemaEscolar.ArchitectureTests/`,
+  '.github/workflows/',
+];
+export const APP_CODE_PATHS = [`${PATHS.backendDir}/`, `${PATHS.frontendDir}/`, 'database/'];
 
 export interface EditDecision {
   allow: boolean;
@@ -31,11 +47,11 @@ export function evaluateEdit(relPath: string, agentType: string | undefined, spe
   const file = relPath.replace(/\\/g, '/').replace(/^\.\//, '');
   if (file.startsWith('../') || path.isAbsolute(file)) return allow;
 
-  if (PROTECTED.some((p) => file === p || file.startsWith(p))) {
+  if (PROTECTED_PATHS.some((p) => file === p || file.startsWith(p))) {
     return maintenance ? allow : deny(`'${file}' es un control del entorno. Ningún agente lo edita; una persona lo cambia por Pull Request.`);
   }
 
-  const isAppCode = APP_CODE.some((p) => file.startsWith(p)) && !file.includes('/.agents/');
+  const isAppCode = APP_CODE_PATHS.some((p) => file.startsWith(p)) && !file.includes('/.agents/');
   if (!isAppCode) {
     if (agentType === 'explorer') return deny('El explorer es de solo lectura.');
     if (spec && file === spec.qa_report && !RED_AGENTS.has(agentType ?? '')) {
@@ -44,7 +60,7 @@ export function evaluateEdit(relPath: string, agentType: string | undefined, spe
     return allow;
   }
 
-  if (!spec) return deny("No hay una tarea ODD activa. Inicia una con /odd-nueva (bun run spec:init) antes de tocar código.");
+  if (!spec) return deny("No hay una tarea ODD activa. Inicia una con 'bun run spec:init' antes de tocar código.");
   if (spec.current_phase < 2) return deny(`La tarea está en la Fase ${spec.current_phase}: no se escribe código antes de la aprobación humana 1.`);
   if (spec.current_phase > 2) return deny(`La tarea está en la Fase ${spec.current_phase}: para cambiar código, retrocede a la Fase 2 con phase:advance --reason.`);
 
@@ -68,18 +84,30 @@ function main() {
   } catch {
     process.exit(0);
   }
-  const target: string | undefined = payload.tool_input?.file_path ?? payload.tool_input?.notebook_path;
-  if (!target) process.exit(0);
+  const isExitProtocol = typeof payload.tool_name === 'string';
+  const input = isExitProtocol ? payload.tool_input ?? {} : payload.toolCall?.args ?? {};
+  const target: string | undefined = input.file_path ?? input.path ?? input.notebook_path ?? input.Path;
+  if (!target) {
+    if (!isExitProtocol) console.log(JSON.stringify({ decision: 'allow' }));
+    process.exit(0);
+  }
 
-  const projectDir = process.env.CLAUDE_PROJECT_DIR ?? payload.cwd ?? process.cwd();
-  const rel = path.relative(projectDir, path.resolve(projectDir, target));
-  const agent: string | undefined = payload.agent_type;
+  const rel = relativeToProject(target, payload.cwd);
+  const agent: string | undefined = payload.agent_type ?? payload.toolCall?.agent ?? (process.env.ODD_AGENT_ROLE?.trim() || undefined);
+  const toolName: string | undefined = isExitProtocol ? payload.tool_name : payload.toolCall?.name;
   const decision = evaluateEdit(rel, agent, readActiveSpec(), process.env.ODD_GOVERNANCE_MAINTENANCE === '1');
 
   if (!decision.allow) {
-    appendTelemetry({ event: 'blocked', tool: payload.tool_name, agent: agent ?? 'main', target: rel, reason: decision.reason });
-    console.error(decision.reason);
-    process.exit(2);
+    appendTelemetry({ event: 'blocked', tool: toolName, agent: agent ?? 'main', target: rel, reason: decision.reason });
+    if (isExitProtocol) {
+      console.error(decision.reason);
+      process.exit(2);
+    }
+    console.log(JSON.stringify({ decision: 'deny', reason: decision.reason }));
+    process.exit(0);
+  }
+  if (!isExitProtocol) {
+    console.log(JSON.stringify({ decision: 'allow' }));
   }
 }
 

@@ -39,8 +39,8 @@ const APP = PATHS.frontendApp;
 
 const DEPENDENCY_FILE =
   /(\.csproj|\.sln|(^|\/)package\.json|(^|\/)angular\.json|(^|\/)eslint\.config\.[a-z]+|(^|\/)\.eslintrc[^/]*|(^|\/)\.editorconfig|(^|\/)global\.json|(^|\/)Directory\.Build\.(props|targets)|(^|\/)tsconfig[^/]*\.json)$/;
-const GOVERNANCE_PREFIXES = ['.agents/', 'backend/.agents/', 'frontend/.agents/', 'scripts/', '.github/workflows/', '.claude/'];
-const GOVERNANCE_FILES = ['AGENTS.md', 'CLAUDE.md'];
+const GOVERNANCE_PREFIXES = ['.agents/', 'backend/.agents/', 'frontend/.agents/', 'scripts/', '.github/workflows/', '.claude/', '.gemini/', '.githooks/'];
+const GOVERNANCE_FILES = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md'];
 const PERSISTENCE_DIRS = ['Persistence/Contexts/', 'Persistence/Migrations/', 'Persistence/SqlScripts/', 'Persistence/Configuration/'];
 const PERSISTENCE_DIFF = /^[+-](?![+-]).*\b(HasQueryFilter|IgnoreQueryFilters|TenantIsolationFilter|SoftDeleteFilter|DbContext)\b/m;
 const BACKEND_LAYERS = ['Domain', 'Application', 'Persistence', 'Identity', 'Common', 'WebApi'];
@@ -93,7 +93,7 @@ export function detectArchImpact(input: ImpactInput): ImpactReport {
 
   add(
     'gobernanza',
-    'Cambian archivos de gobernanza del entorno agéntico o pipelines (.agents, scripts, .claude, workflows).',
+    'Cambian archivos de gobernanza del entorno agéntico o pipelines (.agents, scripts, .claude, .gemini, .githooks, workflows).',
     paths.filter((p) => GOVERNANCE_PREFIXES.some((prefix) => p.startsWith(prefix)) || GOVERNANCE_FILES.includes(p)),
   );
 

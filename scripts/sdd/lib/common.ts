@@ -48,13 +48,70 @@ export function flag(args: ParsedArgs, name: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+function nonEmpty(value: string | undefined): string | undefined {
+  return value && value.trim() ? value : undefined;
+}
+
+/** Raíz del repositorio Git actual (o undefined si no se ejecuta dentro de un repo Git). */
+export function gitTopLevel(cwd?: string): string | undefined {
+  const result = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+    cwd: cwd ?? process.cwd(),
+    encoding: 'utf8',
+    stdio: 'pipe',
+  });
+  return result.status === 0 && result.stdout?.trim() ? result.stdout.trim() : undefined;
+}
+
 /**
- * Raíz donde viven `.sdd/` y `specs/`. Las pruebas la redirigen con ODD_STATE_ROOT; dentro de Claude Code
- * se usa CLAUDE_PROJECT_DIR para que un hook ejecutado desde una subcarpeta encuentre el mismo estado.
+ * Raíz donde viven `.sdd/` y `specs/`. Las pruebas la redirigen con ODD_STATE_ROOT;
+ * en hooks de cualquier cliente (Claude Code, Gemini CLI, Git hooks, etc.) resuelve
+ * por variable de entorno o por la raíz Git para funcionar desde cualquier subcarpeta.
  */
 export function stateRoot(): string {
-  const root = process.env.ODD_STATE_ROOT ?? process.env.CLAUDE_PROJECT_DIR;
+  const root =
+    nonEmpty(process.env.ODD_STATE_ROOT) ??
+    nonEmpty(process.env.ODD_PROJECT_DIR) ??
+    nonEmpty(process.env.CLAUDE_PROJECT_DIR) ??
+    nonEmpty(process.env.GEMINI_PROJECT_DIR) ??
+    gitTopLevel();
   return root ? path.resolve(root) : process.cwd();
+}
+
+/** Resuelve symlinks hasta el ancestro existente más profundo (funciona también para archivos nuevos). */
+export function realPathBestEffort(targetPath: string): string {
+  const abs = path.resolve(targetPath);
+  const missingSegments: string[] = [];
+  let cursor = abs;
+  while (!fs.existsSync(cursor)) {
+    const parent = path.dirname(cursor);
+    if (parent === cursor) return abs;
+    missingSegments.unshift(path.basename(cursor));
+    cursor = parent;
+  }
+  try {
+    return path.join(fs.realpathSync(cursor), ...missingSegments);
+  } catch {
+    return abs;
+  }
+}
+
+/** Raíz de código del repositorio para normalizar rutas recibidas en hooks. */
+export function projectRoot(fallbackCwd?: string): string {
+  const root =
+    nonEmpty(process.env.ODD_PROJECT_DIR) ??
+    nonEmpty(process.env.CLAUDE_PROJECT_DIR) ??
+    nonEmpty(process.env.GEMINI_PROJECT_DIR) ??
+    gitTopLevel(nonEmpty(fallbackCwd)) ??
+    nonEmpty(fallbackCwd);
+  return root ? realPathBestEffort(root) : realPathBestEffort(process.cwd());
+}
+
+/** Normaliza una ruta de archivo relativa a la raíz física del repositorio, tolerando symlinks y subdirectorios en `cwd`. */
+export function relativeToProject(target: string, fallbackCwd?: string): string {
+  const rootDir = projectRoot(fallbackCwd);
+  const baseDir = nonEmpty(fallbackCwd) ? path.resolve(fallbackCwd) : rootDir;
+  const resolvedTarget = realPathBestEffort(path.resolve(baseDir, target));
+  return path.relative(rootDir, resolvedTarget);
 }
 
 export function repoRoot(): string {

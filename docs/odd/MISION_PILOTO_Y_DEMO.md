@@ -6,20 +6,22 @@
 
 **Resultado esperado:** la regla vive en el dominio (`GrupoHorario` / `Inscripcion`), trata el nulo como "sin cupo", tiene pruebas de dominio (nulo, 0, 1 o más) y los handlers solo la invocan.
 
-### Pasos (en tu máquina)
+### Pasos (en tu máquina, con cualquier agente)
 
 ```bash
 git checkout <rama del PR>
 bun install
+bun run hooks:install
 bun run check:env
-claude
 ```
 
-En Claude Code:
+Abre tu agente (Gemini CLI / Antigravity, Codex/GPT, Claude Code, Cursor u OpenCode) en la raíz del repositorio y envía el prompt:
 
 ```text
-/odd-nueva Una inscripción no debe aceptar un GrupoHorario con cupo nulo o agotado; la regla debe vivir en el dominio y los handlers de Reinscripcion solo deben invocarla
+Siguiendo AGENTS.md (Fase 0 y Fase 1 ODD), inicia una tarea para que una inscripción no acepte un GrupoHorario con cupo nulo o agotado; la regla debe vivir en el dominio y los handlers de Reinscripcion solo deben invocarla.
 ```
+
+*(En Claude Code puedes usar el atajo `/odd-nueva <descripción>`).*
 
 Lo que debe pasar:
 
@@ -46,8 +48,15 @@ Evidencia a guardar para el reporte: `specs/archive/<fecha>-<slug>/` (intent, re
 ## 3. Comprobaciones rápidas sin agente
 
 ```bash
-echo '{"tool_name":"Bash","tool_input":{"command":"git merge develop"}}' | bun scripts/sdd/hooks/pre-tool-command-check.ts; echo "exit=$?"
-echo '{"tool_name":"Edit","tool_input":{"file_path":"backend/SistemaEscolarBack/Domain/Entities/GrupoHorario.cs"}}' | bun scripts/sdd/hooks/guard-edit.ts; echo "exit=$?"
+# Formato Claude Code / Gemini CLI (exit=2 + motivo en stderr)
+echo '{"tool_name":"run_shell_command","tool_input":{"command":"git merge develop"}}' | bun scripts/sdd/hooks/pre-tool-command-check.ts; echo "exit=$?"
+echo '{"tool_name":"write_file","tool_input":{"path":"backend/SistemaEscolarBack/Domain/Entities/GrupoHorario.cs"}}' | bun scripts/sdd/hooks/guard-edit.ts; echo "exit=$?"
+
+# Formato agnóstico JSON (exit=0 + {"decision":"deny",...})
+echo '{"toolCall":{"name":"edit_file","args":{"Path":"backend/SistemaEscolarBack/Domain/Entities/GrupoHorario.cs"}}}' | bun scripts/sdd/hooks/guard-edit.ts
+
+# Guardián universal de Git pre-push (exit=1)
+echo 'refs/heads/develop aaa refs/heads/develop bbb' | bun scripts/sdd/hooks/git-guard.ts pre-push; echo "exit=$?"
 ```
 
-Ambos deben imprimir el motivo del bloqueo y `exit=2`.
+Los dos primeros deben imprimir el motivo del bloqueo con `exit=2`, el tercero devolver `"decision":"deny"` y el cuarto bloquear con `exit=1`.

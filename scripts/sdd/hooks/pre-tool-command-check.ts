@@ -3,11 +3,11 @@ import { appendTelemetry } from '../lib/telemetry';
 import { readActiveSpec } from '../spec-init';
 
 /**
- * Guardián de comandos de terminal (PreToolUse).
+ * Guardián de comandos de terminal (PreToolUse / BeforeTool agnóstico).
  *
  * Formatos de entrada aceptados por stdin:
- *  - Claude Code:  { "tool_name": "Bash", "tool_input": { "command": "..." } }  → bloquea con exit 2 + motivo en stderr.
- *  - Agnóstico:    { "toolCall": { "name": "...", "args": { "CommandLine": "..." } } } → responde JSON { decision, reason }.
+ *  - Claude Code / Gemini CLI: { "tool_name": "Bash|run_shell_command", "tool_input": { "command": "..." } } → exit 2 + stderr.
+ *  - Agnóstico: { "toolCall": { "name": "...", "args": { "CommandLine" | "command": "..." } } } → JSON { decision, reason }.
  */
 
 export interface Decision {
@@ -21,7 +21,7 @@ export interface GuardContext {
 }
 
 const TEST_PATH = /(SistemaEscolar\.[A-Za-z]+Tests\/|\.spec\.ts\b)/;
-const PROTECTED_PATH = /(^|[\s'"=/])(\.sdd\/|\.claude\/|scripts\/sdd\/|scripts\/agent-lint\/|\.agents\/hooks\.json|SistemaEscolar\.ArchitectureTests\/)/;
+const PROTECTED_PATH = /(^|[\s'"=/])(\.sdd\/|\.claude\/|CLAUDE\.md\b|\.gemini\/|GEMINI\.md\b|\.githooks\/|\.github\/copilot-instructions\.md\b|\.github\/workflows\/|scripts\/sdd\/|scripts\/agent-lint\/|\.agents\/hooks\.json|SistemaEscolar\.ArchitectureTests\/)/;
 const WRITE_OPERATION = /((?<![0-9&=-])>{1,2}(?!&)|\btee\b|\bsed\s+(-[a-zA-Z]*i|--in-place)|\bperl\s+-[a-zA-Z]*i|\bmv\b|\bcp\b|\brm\b|\btruncate\b|\bdd\b|\bchmod\b|\bln\b|\bgit\s+(checkout|restore)\b|writeFile|\bpython3?\s+-c|\bnode\s+-e|\bbun\s+-e)/;
 
 const RULES: { test: (cmd: string, ctx: GuardContext) => boolean; reason: string }[] = [
@@ -50,8 +50,20 @@ const RULES: { test: (cmd: string, ctx: GuardContext) => boolean; reason: string
     reason: 'Comando git destructivo prohibido (reset --hard / clean -f).',
   },
   {
-    test: (cmd) => /\bgit\s+commit\b[^;&|]*--no-verify\b/.test(cmd),
-    reason: 'git commit --no-verify prohibido.',
+    test: (cmd) =>
+      /\bgit\s+commit\b[^;&|]*(\s--no-verify\b|\s-[a-zA-Z]*n[a-zA-Z]*\b)/.test(cmd) ||
+      /\bgit\s+push\b[^;&|]*\s--no-verify\b/.test(cmd),
+    reason: 'Saltarse los Git hooks (--no-verify / -n) está prohibido para agentes.',
+  },
+  {
+    test: (cmd) =>
+      /\bgit\s+config\b[^;&|]*core\.hooksPath\b/i.test(cmd) ||
+      /\bgit\b[^;&|]*\s-c\s+['"]?core\.hooksPath\s*=/i.test(cmd),
+    reason: 'Modificar o anular core.hooksPath está prohibido para agentes: los Git hooks son parte de la gobernanza.',
+  },
+  {
+    test: (cmd) => /\bODD_(GOVERNANCE_MAINTENANCE|SKIP_GIT_GUARD)\s*=/.test(cmd),
+    reason: 'Activar banderas de mantenimiento o salto de gobernanza desde la terminal está prohibido para agentes.',
   },
   {
     test: (cmd) => /\brm\s+(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r|-r\s+-f|-f\s+-r)\b/.test(cmd),
@@ -63,7 +75,7 @@ const RULES: { test: (cmd: string, ctx: GuardContext) => boolean; reason: string
   },
   {
     test: (cmd) => PROTECTED_PATH.test(cmd) && WRITE_OPERATION.test(cmd),
-    reason: 'Escritura sobre archivos de gobernanza o estado (.sdd, .claude, scripts/sdd, pruebas de arquitectura) prohibida para agentes.',
+    reason: 'Escritura sobre archivos de gobernanza o estado (.sdd, .claude, .gemini, .githooks, scripts/sdd, pruebas de arquitectura) prohibida para agentes.',
   },
   {
     test: (cmd, ctx) => ctx.oraclesLocked && TEST_PATH.test(cmd) && WRITE_OPERATION.test(cmd),
@@ -99,14 +111,17 @@ function main() {
     process.exit(0);
   }
 
-  const isClaude = typeof payload.tool_name === 'string';
-  const command: string = isClaude ? payload.tool_input?.command ?? '' : payload.toolCall?.args?.CommandLine ?? '';
+  const isExitProtocol = typeof payload.tool_name === 'string';
+  const command: string = isExitProtocol
+    ? payload.tool_input?.command ?? ''
+    : payload.toolCall?.args?.CommandLine ?? payload.toolCall?.args?.command ?? '';
   const result = evaluateCommand(command, currentContext());
 
   if (result.decision === 'deny') {
-    appendTelemetry({ event: 'blocked', tool: isClaude ? payload.tool_name : payload.toolCall?.name, agent: payload.agent_type ?? 'main', target: command, reason: result.reason });
+    const agent = payload.agent_type ?? (process.env.ODD_AGENT_ROLE?.trim() || 'main');
+    appendTelemetry({ event: 'blocked', tool: isExitProtocol ? payload.tool_name : payload.toolCall?.name, agent, target: command, reason: result.reason });
   }
-  if (isClaude) {
+  if (isExitProtocol) {
     if (result.decision === 'deny') {
       console.error(result.reason);
       process.exit(2);

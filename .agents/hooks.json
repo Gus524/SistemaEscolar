@@ -10,6 +10,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "edit_files",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun run scripts/sdd/hooks/guard-edit.ts",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

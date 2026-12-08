@@ -19,11 +19,22 @@ const allowed = (file: string, agent: string | undefined, s: ActiveSpecState | n
 
 describe('guard-edit: quién puede escribir qué', () => {
   test('los controles del entorno no los edita ningún agente (salvo mantenimiento humano)', () => {
-    for (const file of ['.sdd/active_spec.json', '.claude/settings.json', 'scripts/sdd/tdd.ts', `${B}/SistemaEscolar.ArchitectureTests/ReglaDeDependenciaTests.cs`]) {
+    for (const file of [
+      '.sdd/active_spec.json',
+      '.claude/settings.json',
+      'CLAUDE.md',
+      '.gemini/settings.json',
+      'GEMINI.md',
+      '.githooks/pre-commit',
+      '.github/copilot-instructions.md',
+      'scripts/sdd/tdd.ts',
+      `${B}/SistemaEscolar.ArchitectureTests/ReglaDeDependenciaTests.cs`,
+    ]) {
       expect(allowed(file, 'tactical-ddd-modeler', spec(2, true))).toBeFalse();
       expect(allowed(file, undefined, null)).toBeFalse();
     }
     expect(allowed('scripts/sdd/tdd.ts', undefined, null, true)).toBeTrue();
+    expect(allowed('.gemini/settings.json', undefined, null, true)).toBeTrue();
   });
 
   test('sin tarea activa no se toca código de la app; documentación sí', () => {
@@ -78,6 +89,107 @@ describe('guard-edit: quién puede escribir qué', () => {
     expect(proc.exitCode).toBe(2);
     expect(proc.stderr.toString()).toContain('No hay una tarea ODD activa');
     expect(JSON.parse(log.trim()).event).toBe('blocked');
+  });
+
+  test('CLI con formato de Gemini CLI: soporta tool_input.path y GEMINI_PROJECT_DIR', () => {
+    const root = makeStateRoot();
+    const payload = { tool_name: 'write_file', tool_input: { path: path.resolve(DOMAIN) }, cwd: process.cwd() };
+    const proc = Bun.spawnSync(['bun', 'run', 'scripts/sdd/hooks/guard-edit.ts'], {
+      env: { ...process.env, ODD_STATE_ROOT: root, CLAUDE_PROJECT_DIR: '', GEMINI_PROJECT_DIR: process.cwd() },
+      stdin: new TextEncoder().encode(JSON.stringify(payload)),
+    });
+    const log = fs.readFileSync(path.join(root, '.sdd', 'telemetry.jsonl'), 'utf8');
+    removeDir(root);
+    expect(proc.exitCode).toBe(2);
+    expect(proc.stderr.toString()).toContain('No hay una tarea ODD activa');
+    expect(JSON.parse(log.trim()).tool).toBe('write_file');
+  });
+
+  test('CLI con formato agnóstico (toolCall): responde JSON con decisión allow/deny', () => {
+    const root = makeStateRoot();
+    const deniedProc = Bun.spawnSync(['bun', 'run', 'scripts/sdd/hooks/guard-edit.ts'], {
+      env: { ...process.env, ODD_STATE_ROOT: root, ODD_PROJECT_DIR: process.cwd() },
+      stdin: new TextEncoder().encode(JSON.stringify({ toolCall: { name: 'edit_file', args: { Path: path.resolve(DOMAIN) } } })),
+    });
+    const allowedProc = Bun.spawnSync(['bun', 'run', 'scripts/sdd/hooks/guard-edit.ts'], {
+      env: { ...process.env, ODD_STATE_ROOT: root, ODD_PROJECT_DIR: process.cwd() },
+      stdin: new TextEncoder().encode(JSON.stringify({ toolCall: { name: 'edit_file', args: { Path: path.resolve('docs/odd/README.md') } } })),
+    });
+    removeDir(root);
+    expect(deniedProc.exitCode).toBe(0);
+    expect(JSON.parse(deniedProc.stdout.toString()).decision).toBe('deny');
+    expect(allowedProc.exitCode).toBe(0);
+    expect(JSON.parse(allowedProc.stdout.toString()).decision).toBe('allow');
+  });
+
+  test('CLI usa ODD_AGENT_ROLE como respaldo cuando el cliente no envía agent_type', () => {
+    const root = makeStateRoot();
+    fs.mkdirSync(path.join(root, '.sdd'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.sdd', 'active_spec.json'), JSON.stringify(spec(2, false)));
+    const payload = { tool_name: 'write_file', tool_input: { path: path.resolve(TEST) }, cwd: process.cwd() };
+    const withoutRole = Bun.spawnSync(['bun', 'run', 'scripts/sdd/hooks/guard-edit.ts'], {
+      env: { ...process.env, ODD_STATE_ROOT: root, ODD_PROJECT_DIR: process.cwd(), ODD_AGENT_ROLE: '' },
+      stdin: new TextEncoder().encode(JSON.stringify(payload)),
+    });
+    const withRole = Bun.spawnSync(['bun', 'run', 'scripts/sdd/hooks/guard-edit.ts'], {
+      env: { ...process.env, ODD_STATE_ROOT: root, ODD_PROJECT_DIR: process.cwd(), ODD_AGENT_ROLE: 'domain-quality-testing-expert' },
+      stdin: new TextEncoder().encode(JSON.stringify(payload)),
+    });
+    removeDir(root);
+    expect(withoutRole.exitCode).toBe(2);
+    expect(withRole.exitCode).toBe(0);
+  });
+
+  test('CLI desde un subdirectorio en payload.cwd no pierde el prefijo del repo ni evade el bloqueo', () => {
+    const root = makeStateRoot();
+    const env = { ...process.env, ODD_STATE_ROOT: root, ODD_PROJECT_DIR: '', CLAUDE_PROJECT_DIR: '', GEMINI_PROJECT_DIR: '' };
+    const appFromSubdir = Bun.spawnSync(['bun', 'run', 'scripts/sdd/hooks/guard-edit.ts'], {
+      env,
+      stdin: new TextEncoder().encode(
+        JSON.stringify({ tool_name: 'write_file', tool_input: { path: path.resolve(DOMAIN) }, cwd: path.resolve(B) }),
+      ),
+    });
+    const protectedFromSubdir = Bun.spawnSync(['bun', 'run', 'scripts/sdd/hooks/guard-edit.ts'], {
+      env,
+      stdin: new TextEncoder().encode(
+        JSON.stringify({ tool_name: 'write_file', tool_input: { path: 'sdd/hooks/guard-edit.ts' }, cwd: path.resolve('scripts') }),
+      ),
+    });
+    removeDir(root);
+    expect(appFromSubdir.exitCode).toBe(2);
+    expect(protectedFromSubdir.exitCode).toBe(2);
+  });
+
+  test('CLI con ruta lógica vía symlink (p. ej. /home -> /var/home) y subdirectorio en cwd bloquea igual', () => {
+    const root = makeStateRoot();
+    const linkHolder = makeStateRoot();
+    const repoLink = path.join(linkHolder, 'repo-symlink');
+    fs.symlinkSync(process.cwd(), repoLink);
+
+    const env = { ...process.env, ODD_STATE_ROOT: root, ODD_PROJECT_DIR: '', CLAUDE_PROJECT_DIR: '', GEMINI_PROJECT_DIR: '' };
+    const absViaLink = Bun.spawnSync(['bun', 'run', 'scripts/sdd/hooks/guard-edit.ts'], {
+      env,
+      stdin: new TextEncoder().encode(
+        JSON.stringify({ tool_name: 'write_file', tool_input: { path: path.join(repoLink, DOMAIN) }, cwd: path.join(repoLink, B) }),
+      ),
+    });
+    const relNewFileViaLink = Bun.spawnSync(['bun', 'run', 'scripts/sdd/hooks/guard-edit.ts'], {
+      env,
+      stdin: new TextEncoder().encode(
+        JSON.stringify({ tool_name: 'write_file', tool_input: { path: 'Domain/Entities/NuevoArchivoNoExiste.cs' }, cwd: path.join(repoLink, B) }),
+      ),
+    });
+    const protectedViaLink = Bun.spawnSync(['bun', 'run', 'scripts/sdd/hooks/guard-edit.ts'], {
+      env,
+      stdin: new TextEncoder().encode(
+        JSON.stringify({ tool_name: 'write_file', tool_input: { path: 'sdd/hooks/guard-edit.ts' }, cwd: path.join(repoLink, 'scripts') }),
+      ),
+    });
+    removeDir(root);
+    removeDir(linkHolder);
+    expect(absViaLink.exitCode).toBe(2);
+    expect(relNewFileViaLink.exitCode).toBe(2);
+    expect(protectedViaLink.exitCode).toBe(2);
   });
 });
 

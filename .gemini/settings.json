@@ -1,0 +1,38 @@
+{
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "run_shell_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${GEMINI_PROJECT_DIR}/scripts/sdd/hooks/pre-tool-command-check.ts\"",
+            "timeout": 15000
+          }
+        ]
+      },
+      {
+        "matcher": "write_file|replace",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${GEMINI_PROJECT_DIR}/scripts/sdd/hooks/guard-edit.ts\"",
+            "timeout": 15000
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${GEMINI_PROJECT_DIR}/scripts/sdd/hooks/telemetry.ts\"",
+            "timeout": 15000
+          }
+        ]
+      }
+    ]
+  }
+}
