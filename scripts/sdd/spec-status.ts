@@ -2,7 +2,7 @@ import { PHASE_NAMES, readActiveSpec } from './spec-init';
 
 const NEXT_STEP: Record<number, string> = {
   0: "bun run context:extract --target=<archivo semilla> --budget=8000 --write  →  bun run phase:advance --from=0 --to=1",
-  1: "explorer-report.md + intent.md → el desarrollador ejecuta 'bun run odd:approve' → bun run phase:advance --from=1 --to=2",
+  1: "explorer-report.md + intent.md → aprobación humana en chat ('bun run odd:approve' vía ask) → bun run phase:advance --from=1 --to=2",
   2: 'pruebas RED → bun run tdd:red → implementación GREEN → bun run tdd:green → bun run phase:advance --from=2 --to=3',
   3: 'bun run qa:init-report → auditoría QA (status: PASSED) → bun run phase:advance --from=3 --to=4',
   4: 'bun run adr:check → ADR si aplica → bun run spec:archive → PR para revisión humana',

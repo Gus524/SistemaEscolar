@@ -1,0 +1,70 @@
+{
+  "slug": "cupo-nulo-reinscripcion",
+  "archived_at": "2026-12-08T00:50:13.928Z",
+  "verdict": "ADR_REQUIRED",
+  "signals": [
+    "gobernanza"
+  ],
+  "adr_files": [
+    ".agents/memory/adrs/ADR-001-adopcion-entorno-odd.md"
+  ],
+  "history": [
+    {
+      "at": "2026-12-08T00:35:49.651Z",
+      "from": 0,
+      "to": 1
+    },
+    {
+      "at": "2026-12-08T00:43:10.623Z",
+      "from": 1,
+      "to": 2
+    },
+    {
+      "at": "2026-12-08T00:48:41.073Z",
+      "from": 2,
+      "to": 3
+    },
+    {
+      "at": "2026-12-08T00:50:09.103Z",
+      "from": 3,
+      "to": 4
+    }
+  ],
+  "tdd": {
+    "red_at": "2026-12-08T00:46:15.429Z",
+    "red_failure": "assertion",
+    "oracles": {
+      "backend/SistemaEscolarBack/SistemaEscolar.UnitTests/Application/Features/Reinscripcion/Commands/ReinscripcionTestMother.cs": "c169920eb995d149f484f0252381a67d487f73eed4c85d4e63623e7c6a0d29e8",
+      "backend/SistemaEscolarBack/SistemaEscolar.UnitTests/Application/Features/Reinscripcion/Commands/ValidarNuevaMateriaCommandHandlerTests.cs": "3510e5a99cb11fc66ccf2cb7c1e9a0da3a6d44eaff0b9b22ec6dbb75353caab7",
+      "backend/SistemaEscolarBack/SistemaEscolar.UnitTests/Application/Features/Reinscripcion/Commands/ValidarReinscripcionCommandHandlerTests.cs": "28629251b4ecf71accb1a210123f5b3322476464cfea906020f0150d89316fbf",
+      "backend/SistemaEscolarBack/SistemaEscolar.UnitTests/Domain/Reinscripcion/GrupoHorarioTests.cs": "1a4d8f4b86370b82f64c9c3020ef002904ee1fee4f01258270b63a08c479e6f0"
+    },
+    "green_at": "2026-12-08T00:48:04.546Z"
+  },
+  "qa": {
+    "automated": "PASS",
+    "checks": [
+      {
+        "name": "Pruebas y cobertura (backend)",
+        "result": "PASS",
+        "detail": "100% vs 80% · backend/SistemaEscolarBack/Application/Features/Reinscripcion/Commands/ValidarNuevaMateria/ValidarNuevaMateriaCommandHandler.cs: 100.0% (2/2); backend/SistemaEscolarBack/Application/Features/Reinscripcion/Commands/ValidarReinscripcion/ValidarReinscripcionCommandHandler.cs: 100.0% (1/1); backend/SistemaEscolarBack/Domain/Entities/GrupoHorario.cs: 100.0% (1/1)"
+      },
+      {
+        "name": "Pruebas de arquitectura (regla de dependencia, IgnoreQueryFilters)",
+        "result": "PASS",
+        "detail": "Sin violaciones."
+      },
+      {
+        "name": "Integridad de los oráculos RED",
+        "result": "PASS",
+        "detail": "4 prueba(s) sin cambios desde RED."
+      },
+      {
+        "name": "Linter de gobernanza (lint:agents)",
+        "result": "PASS",
+        "detail": "Sin violaciones."
+      }
+    ],
+    "generated_at": "2026-12-08T00:49:20.105Z"
+  }
+}

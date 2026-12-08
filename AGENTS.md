@@ -14,7 +14,7 @@ Repositorio del **SistemaEscolar** (backend .NET 8 + frontend Angular 20). El de
 | Fase | Qué pasa | Aprobación humana |
 |---|---|---|
 | 0. Intake y pre-inferencia | Se declara el alcance y `context:extract` poda el contexto | — |
-| 1. Exploración e intención | `explorer` describe el código; se redacta `intent.md` (qué + invariantes, sin código) | **1:** el desarrollador corre `bun run odd:approve` |
+| 1. Exploración e intención | `explorer` describe el código; se redacta `intent.md` (qué + invariantes, sin código) | **1:** aprobación en chat + `bun run odd:approve` vía `ask` |
 | 2. TDD asimétrico | Un agente escribe pruebas que fallan; otro implementa sin tocarlas | — |
 | 3. Gobernanza y QA | Pruebas de arquitectura, invariantes de frontend, cobertura y auditoría QA | — |
 | 4. Memoria, ADR y cierre | `adr:check` decide si hace falta ADR; se archiva la tarea y se abre PR | **2:** revisión del PR |

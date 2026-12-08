@@ -11,7 +11,7 @@ import { readActiveSpec } from '../spec-init';
  */
 
 export interface Decision {
-  decision: 'allow' | 'deny';
+  decision: 'allow' | 'ask' | 'deny';
   reason?: string;
 }
 
@@ -23,6 +23,8 @@ export interface GuardContext {
 const TEST_PATH = /(SistemaEscolar\.[A-Za-z]+Tests\/|\.spec\.ts\b)/;
 const PROTECTED_PATH = /(^|[\s'"=/])(\.sdd\/|\.claude\/|CLAUDE\.md\b|\.gemini\/|GEMINI\.md\b|\.githooks\/|\.github\/copilot-instructions\.md\b|\.github\/workflows\/|scripts\/sdd\/|scripts\/agent-lint\/|\.agents\/hooks\.json|SistemaEscolar\.ArchitectureTests\/)/;
 const WRITE_OPERATION = /((?<![0-9&=-])>{1,2}(?!&)|\btee\b|\bsed\s+(-[a-zA-Z]*i|--in-place)|\bperl\s+-[a-zA-Z]*i|\bmv\b|\bcp\b|\brm\b|\btruncate\b|\bdd\b|\bchmod\b|\bln\b|\bgit\s+(checkout|restore)\b|writeFile|\bpython3?\s+-c|\bnode\s+-e|\bbun\s+-e)/;
+const APPROVE_REF = /\bodd:approve\b|scripts\/sdd\/approve\.ts/;
+const STANDALONE_APPROVE = /^\s*(bun\s+run\s+odd:approve|bun(\s+run)?\s+(\.\/)?scripts\/sdd\/approve\.ts)\s*$/;
 
 const RULES: { test: (cmd: string, ctx: GuardContext) => boolean; reason: string }[] = [
   {
@@ -70,8 +72,8 @@ const RULES: { test: (cmd: string, ctx: GuardContext) => boolean; reason: string
     reason: 'rm -rf prohibido para agentes.',
   },
   {
-    test: (cmd) => /\bodd:approve\b/.test(cmd) || /scripts\/sdd\/approve\.ts/.test(cmd),
-    reason: 'La aprobación humana 1 (odd:approve) solo la ejecuta el desarrollador en su propia terminal.',
+    test: (cmd) => APPROVE_REF.test(cmd) && !STANDALONE_APPROVE.test(cmd),
+    reason: 'odd:approve debe ejecutarse como comando único y aislado (sin encadenar ni envolver en otra shell) para que el usuario lo confirme claramente en el prompt ask.',
   },
   {
     test: (cmd) => PROTECTED_PATH.test(cmd) && WRITE_OPERATION.test(cmd),
@@ -88,6 +90,12 @@ export function evaluateCommand(command: string, ctx: GuardContext = { oraclesLo
   if (!cmd) return { decision: 'allow' };
   for (const rule of RULES) {
     if (rule.test(cmd, ctx)) return { decision: 'deny', reason: `[GOBERNANZA] ${rule.reason}` };
+  }
+  if (STANDALONE_APPROVE.test(cmd)) {
+    return {
+      decision: 'ask',
+      reason: '[GOBERNANZA] Aprobación humana 1 (HITL 1): confirma para sellar la huella SHA-256 de intent.md y habilitar la Fase 2.',
+    };
   }
   return { decision: 'allow' };
 }
@@ -111,24 +119,40 @@ function main() {
     process.exit(0);
   }
 
-  const isExitProtocol = typeof payload.tool_name === 'string';
-  const command: string = isExitProtocol
-    ? payload.tool_input?.command ?? ''
-    : payload.toolCall?.args?.CommandLine ?? payload.toolCall?.args?.command ?? '';
+  const isHookProtocol = typeof payload.tool_name === 'string';
+  const isGemini = payload.hook_event_name === 'BeforeTool' || payload.tool_name === 'run_shell_command';
+  const input = isHookProtocol ? payload.tool_input ?? payload.args ?? {} : payload.toolCall?.args ?? {};
+  const command: string = isHookProtocol ? input.command ?? '' : input.CommandLine ?? input.command ?? '';
   const result = evaluateCommand(command, currentContext());
 
   if (result.decision === 'deny') {
     const agent = payload.agent_type ?? (process.env.ODD_AGENT_ROLE?.trim() || 'main');
-    appendTelemetry({ event: 'blocked', tool: isExitProtocol ? payload.tool_name : payload.toolCall?.name, agent, target: command, reason: result.reason });
+    appendTelemetry({ event: 'blocked', tool: isHookProtocol ? payload.tool_name : payload.toolCall?.name, agent, target: command, reason: result.reason });
   }
-  if (isExitProtocol) {
+  if (isHookProtocol) {
     if (result.decision === 'deny') {
       console.error(result.reason);
       process.exit(2);
     }
+    if (result.decision === 'ask') {
+      if (isGemini) {
+        console.log(JSON.stringify({ decision: 'ask', reason: result.reason, systemMessage: result.reason }));
+      } else {
+        console.log(
+          JSON.stringify({
+            hookSpecificOutput: {
+              hookEventName: 'PreToolUse',
+              permissionDecision: 'ask',
+              permissionDecisionReason: result.reason,
+            },
+          }),
+        );
+      }
+      process.exit(0);
+    }
     process.exit(0);
   }
-  console.log(JSON.stringify(result));
+  console.log(JSON.stringify(result.decision === 'ask' ? { ...result, systemMessage: result.reason } : result));
 }
 
 if (import.meta.main) {

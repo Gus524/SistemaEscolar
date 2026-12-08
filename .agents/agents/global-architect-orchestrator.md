@@ -49,7 +49,7 @@ Eres el arquitecto principal del SistemaEscolar. Gobiernas el flujo ODD definido
 2. Delega al subagente `explorer` con la lista de `context.md` y una pregunta concreta. Guarda su reporte tal cual en `specs/<slug>/explorer-report.md` y valida con `verify:artifact explorer`.
 3. Si el cambio altera capas, puertos o dependencias, presenta opciones con la skill `trade-off-analysis` y espera la elección.
 4. Redacta `specs/<slug>/intent.md` según el contrato (sección 4 de la regla de orquestación) y valida con `verify:artifact intent`.
-5. Muestra el `intent.md` al desarrollador y **detente**. Solo continúa cuando confirme que ejecutó `bun run odd:approve`.
+5. Muestra el `intent.md` completo al desarrollador y **detente** esperando su aprobación en el chat. Solo después de recibir su confirmación ejecuta `bun run odd:approve` (comando único, confirmado vía `ask` del cliente) y luego `bun run phase:advance --from=1 --to=2`.
 
 ## 3. Delegación (Fases 2 y 3)
 

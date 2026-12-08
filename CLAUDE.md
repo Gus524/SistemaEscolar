@@ -44,11 +44,11 @@ Cada uno es un envoltorio de su definición canónica en `.agents/`, `backend/.a
 ## Controles activos (`.claude/settings.json`)
 
 Hooks `PreToolUse` que **bloquean** de forma determinista (no dependen de que sigas instrucciones):
-- Comandos de terminal: pruebas no acotadas, merge, push forzado o a `main`/`develop`, `rm -rf`, auto-aprobación, escritura sobre `.sdd/`, `.claude/` o `scripts/sdd/`.
+- Comandos de terminal: pruebas no acotadas, merge, push forzado o a `main`/`develop`, `rm -rf`, encadenar `odd:approve`, escritura sobre `.sdd/`, `.claude/` o `scripts/sdd/`.
 - Ediciones de archivos: según la fase y el subagente (p. ej. el implementador no puede editar pruebas).
 
 Si un hook te bloquea, **no intentes rodearlo**: lee el motivo, corrige el rumbo y, si crees que el bloqueo es un error, explícaselo al desarrollador.
 
 ## Aprobación humana 1
 
-Cuando `intent.md` esté listo, muéstralo, pide al desarrollador que ejecute `bun run odd:approve` **en su propia terminal** y detente hasta que confirme. Tú no puedes ejecutarlo.
+Cuando `intent.md` esté listo, muéstralo completo y **detente** esperando aprobación en el chat. Solo después de que el desarrollador confirme, ejecuta `bun run odd:approve` como comando único (`.claude/settings.json` exige confirmación `ask` en el chat) y luego avanza a la Fase 2.

@@ -32,10 +32,10 @@ Si una compuerta falla, la fase no avanza. Para volver a una fase anterior (p. e
 
 ## 3. Aprobación humana 1 (fin de Fase 1)
 
-1. El orquestador muestra al desarrollador el `intent.md` completo y se detiene.
-2. El desarrollador lo aprueba ejecutando **en su propia terminal** `bun run odd:approve`. El script guarda la huella SHA-256 de `intent.md`.
+1. El orquestador muestra al desarrollador el `intent.md` completo y se detiene esperando su confirmación en el chat.
+2. Una vez que el desarrollador aprueba en el chat, el orquestador ejecuta `bun run odd:approve` como comando aislado (confirmado mediante el prompt `ask` nativo del cliente CLI; no usar *Always allow* para este comando). El script guarda la huella SHA-256 de `intent.md`.
 3. El orquestador ejecuta `bun run phase:advance --from=1 --to=2`. Si `intent.md` cambió después de aprobarse, la compuerta lo rechaza y hay que aprobar de nuevo.
-4. Ningún agente ejecuta `odd:approve`: el hook de seguridad lo bloquea.
+4. Encadenar `odd:approve` con otros comandos está bloqueado por el hook de seguridad.
 
 ## 4. Contrato de `intent.md` (Skill-First)
 

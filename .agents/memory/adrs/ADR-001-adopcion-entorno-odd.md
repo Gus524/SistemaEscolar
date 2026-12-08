@@ -21,7 +21,7 @@ Al revisar el repositorio se encontró que:
 3. **Controles deterministas que bloquean**, no solo instrucciones:
    - hooks `PreToolUse` / `BeforeTool` agnósticos para comandos (`pre-tool-command-check`) y ediciones (`guard-edit`, por fase y por subagente);
    - Git hooks universales (`pre-commit` y `pre-push` vía `git-guard.ts`) que validan fase, oráculos RED, archivos protegidos y ramas protegidas independientemente del IDE o modelo;
-   - huellas SHA-256 de `intent.md` (aprobación humana 1 con terminal interactiva) y de las pruebas RED (oráculos inmutables);
+   - huellas SHA-256 de `intent.md` (aprobación humana 1 en el chat mediante stop + confirmación `ask` nativa del CLI sobre `odd:approve` sin encadenar) y de las pruebas RED (oráculos inmutables);
    - pruebas de arquitectura con NetArchTest (`SistemaEscolar.ArchitectureTests`);
    - `adr:check` + `spec:archive` para exigir ADR ante impacto arquitectónico;
    - CI en GitHub Actions y revisión humana del PR.

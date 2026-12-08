@@ -34,9 +34,15 @@ describe('hook de comandos: reglas', () => {
     expect(denied('git commit -m "fix(reinscripcion): cupo"')).toBeFalse();
   });
 
-  test('la aprobación humana no la puede ejecutar un agente', () => {
-    expect(denied('bun run odd:approve')).toBeTrue();
-    expect(denied('bun scripts/sdd/approve.ts')).toBeTrue();
+  test('odd:approve devuelve ask cuando es comando único y deny si se encadena o envuelve', () => {
+    expect(evaluateCommand('bun run odd:approve').decision).toBe('ask');
+    expect(evaluateCommand('bun scripts/sdd/approve.ts').decision).toBe('ask');
+    expect(evaluateCommand('bun run ./scripts/sdd/approve.ts').decision).toBe('ask');
+    expect(denied('bun run odd:approve && bun run phase:advance --from=1 --to=2')).toBeTrue();
+    expect(denied('echo ok; bun scripts/sdd/approve.ts')).toBeTrue();
+    expect(denied('bash -c "bun run odd:approve"')).toBeTrue();
+    expect(denied('(bun run odd:approve)')).toBeTrue();
+    expect(denied('bun run odd:approve &')).toBeTrue();
   });
 
   test('no se escribe sobre estado ni gobernanza; leer sí se permite', () => {
@@ -73,26 +79,38 @@ describe('hook de comandos: formatos de entrada', () => {
     return proc;
   };
 
-  test('Claude Code: bloquea con exit 2 y motivo en stderr', () => {
+  test('Claude Code: bloquea con exit 2 y motivo en stderr; odd:approve emite hookSpecificOutput ask', () => {
     const r = runHook({ tool_name: 'Bash', tool_input: { command: 'git merge develop' } });
     expect(r.exitCode).toBe(2);
     expect(r.stderr.toString()).toContain('Fusión prohibida');
     expect(runHook({ tool_name: 'Bash', tool_input: { command: 'git status' } }).exitCode).toBe(0);
+    const askRes = runHook({ tool_name: 'Bash', tool_input: { command: 'bun run odd:approve' } });
+    expect(askRes.exitCode).toBe(0);
+    expect(JSON.parse(askRes.stdout.toString()).hookSpecificOutput.permissionDecision).toBe('ask');
   });
 
-  test('Gemini CLI: bloquea con exit 2 y motivo en stderr', () => {
+  test('Gemini CLI: bloquea con exit 2 y motivo en stderr; odd:approve emite JSON decision ask', () => {
     const r = runHook({ tool_name: 'run_shell_command', tool_input: { command: 'git merge develop' } });
     expect(r.exitCode).toBe(2);
     expect(r.stderr.toString()).toContain('Fusión prohibida');
     expect(runHook({ tool_name: 'run_shell_command', tool_input: { command: 'git status' } }).exitCode).toBe(0);
+    const askRes = runHook({ hook_event_name: 'BeforeTool', tool_name: 'run_shell_command', tool_input: { command: 'bun run odd:approve' } });
+    expect(askRes.exitCode).toBe(0);
+    expect(JSON.parse(askRes.stdout.toString()).decision).toBe('ask');
+    const argsRes = runHook({ hook_event_name: 'BeforeTool', tool_name: 'run_shell_command', args: { command: 'bun run odd:approve' } });
+    expect(argsRes.exitCode).toBe(0);
+    expect(JSON.parse(argsRes.stdout.toString()).decision).toBe('ask');
   });
 
-  test('formato agnóstico: responde JSON con la decisión', () => {
+  test('formato agnóstico: responde JSON con la decisión allow/ask/deny', () => {
     const r = runHook({ toolCall: { name: 'run_command', args: { CommandLine: 'dotnet test' } } });
     expect(r.exitCode).toBe(0);
     expect(JSON.parse(r.stdout.toString()).decision).toBe('deny');
     const rLower = runHook({ toolCall: { name: 'run_command', args: { command: 'git merge main' } } });
     expect(rLower.exitCode).toBe(0);
     expect(JSON.parse(rLower.stdout.toString()).decision).toBe('deny');
+    const rAsk = runHook({ toolCall: { name: 'run_command', args: { CommandLine: 'bun run odd:approve' } } });
+    expect(rAsk.exitCode).toBe(0);
+    expect(JSON.parse(rAsk.stdout.toString()).decision).toBe('ask');
   });
 });

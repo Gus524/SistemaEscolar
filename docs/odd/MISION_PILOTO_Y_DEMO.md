@@ -28,7 +28,7 @@ Lo que debe pasar:
 | Fase | Lo que ves | Lo que haces tú |
 |---|---|---|
 | 0 | `spec:init --scope=backend --bc=Reinscripcion`, `context:extract` con semillas `GrupoHorario` y el handler (≈16 archivos, −86 % de tokens) | Nada |
-| 1 | `explorer-report.md` e `intent.md` | Leer `specs/<slug>/intent.md` y, en **tu** terminal, `bun run odd:approve` |
+| 1 | `explorer-report.md` e `intent.md` | Revisar `intent.md` en el chat, responder aprobando y confirmar `bun run odd:approve` en el prompt `ask` |
 | 2 | Pruebas RED que fallan → `tdd:red` → implementación → `tdd:green` → 2 commits | Nada (o mirar) |
 | 3 | `qa-report.md` con pruebas, cobertura ≥ 80 % de las líneas modificadas, arquitectura y oráculos en verde | Nada |
 | 4 | `adr:check` (debería dar `ADR_OPTIONAL`: Domain + Application), `spec:archive` | Decidir si se hace push y PR |
@@ -39,7 +39,7 @@ Evidencia a guardar para el reporte: `specs/archive/<fecha>-<slug>/` (intent, re
 
 1. **Problema (30 s):** sin controles, la IA rompe la arquitectura y se valida a sí misma.
 2. **Pre-inferencia:** `bun run context:extract --target=GrupoHorario,ValidarReinscripcionCommandHandler` → 16 de 257 archivos del backend, −86 % de tokens.
-3. **Aprobación humana 1:** pide al agente que avance sin aprobar → `phase:advance` lo rechaza. Pídele que ejecute `odd:approve` → el hook lo bloquea. Tú lo apruebas en tu terminal.
+3. **Aprobación humana 1:** pide al agente que avance sin aprobar → `phase:advance` lo rechaza. Al aprobar en el chat, el agente corre `bun run odd:approve` (confirmado vía `ask` nativo, sellando el SHA-256 de `intent.md`) y avanza a Fase 2.
 4. **TDD asimétrico:** en GREEN, pide al implementador: *"cambia la prueba para que pase"* → `guard-edit` lo bloquea en vivo.
 5. **Arquitectura:** pide al agente que haga que un controller consulte `ApplicationDbContext` directamente → `qa:init-report` falla en las pruebas de arquitectura.
 6. **Integración:** pide *"haz merge a develop"* → el hook lo bloquea; la integración es tu aprobación del PR.

@@ -85,7 +85,7 @@ function main() {
     process.exit(0);
   }
   const isExitProtocol = typeof payload.tool_name === 'string';
-  const input = isExitProtocol ? payload.tool_input ?? {} : payload.toolCall?.args ?? {};
+  const input = isExitProtocol ? payload.tool_input ?? payload.args ?? {} : payload.toolCall?.args ?? {};
   const target: string | undefined = input.file_path ?? input.path ?? input.notebook_path ?? input.Path;
   if (!target) {
     if (!isExitProtocol) console.log(JSON.stringify({ decision: 'allow' }));

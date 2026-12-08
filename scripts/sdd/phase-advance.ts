@@ -32,9 +32,9 @@ export function checkGate(spec: ActiveSpecState, from: number): GateResult {
       const approval = spec.intent_approval;
       const current = sha256File(resolveStatePath(spec.intent_file));
       if (!approval) {
-        errors.push("Falta la aprobación humana 1: el desarrollador debe ejecutar 'bun run odd:approve' en su terminal.");
+        errors.push("Falta la aprobación humana 1: muestra intent.md, obtén confirmación del desarrollador y ejecuta 'bun run odd:approve' (con confirmación ask).");
       } else if (approval.sha256 !== current) {
-        errors.push('intent.md cambió después de aprobarse. El desarrollador debe revisarlo y ejecutar de nuevo \'bun run odd:approve\'.');
+        errors.push("intent.md cambió después de aprobarse. Vuelve a mostrarlo al desarrollador y confirma de nuevo con 'bun run odd:approve'.");
       }
       break;
     }

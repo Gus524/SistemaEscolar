@@ -36,12 +36,16 @@
     ]
   },
   "permissions": {
+    "ask": [
+      "Bash(bun run odd:approve:*)",
+      "Bash(bun run scripts/sdd/approve.ts:*)",
+      "Bash(bun scripts/sdd/approve.ts:*)"
+    ],
     "deny": [
       "Bash(git merge:*)",
       "Bash(gh pr merge:*)",
       "Bash(git push --force:*)",
-      "Bash(git push -f:*)",
-      "Bash(bun run odd:approve:*)"
+      "Bash(git push -f:*)"
     ]
   }
 }

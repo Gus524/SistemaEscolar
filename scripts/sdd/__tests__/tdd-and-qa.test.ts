@@ -60,14 +60,38 @@ describe('aprobación humana 1', () => {
     expect(approval.sha256).toBe(sha256('contenido'));
   });
 
-  test('CLI rechaza ejecutarse sin terminal interactiva', () => {
+  test('CLI aprueba intent válido sin TTY ni texto manual y guarda su huella SHA-256', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'odd-state-'));
+    fs.mkdirSync(path.join(root, '.sdd'));
+    fs.mkdirSync(path.join(root, 'specs', 'cupo'), { recursive: true });
+    const intent = [
+      '# Intent: cupo',
+      '## 1. Objetivo y Alcance',
+      'Evitar cupo nulo en GrupoHorario.',
+      '## 2. Invariantes y Reglas de Negocio',
+      '- Disponibles null o < 1 se rechaza.',
+      '## 4. Skills Aplicables',
+      '- `ddd-technical-patterns`',
+      '## 5. Criterios de Aceptación',
+      '- [ ] GrupoHorario rechaza cupo nulo.',
+    ].join('\n');
+    fs.writeFileSync(path.join(root, 'specs', 'cupo', 'intent.md'), intent);
+    fs.writeFileSync(path.join(root, '.sdd', 'active_spec.json'), JSON.stringify({ ...buildInitialState('cupo', 'backend', undefined, null), current_phase: 1 }));
+    const proc = Bun.spawnSync(['bun', 'run', 'scripts/sdd/approve.ts'], { env: { ...process.env, ODD_STATE_ROOT: root } });
+    const updated = JSON.parse(fs.readFileSync(path.join(root, '.sdd', 'active_spec.json'), 'utf8'));
+    fs.rmSync(root, { recursive: true, force: true });
+    expect(proc.exitCode).toBe(0);
+    expect(updated.intent_approval?.sha256).toBe(sha256(intent));
+  });
+
+  test('CLI rechaza aprobar si intent.md falta o no pasa verify:artifact', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'odd-state-'));
     fs.mkdirSync(path.join(root, '.sdd'));
     fs.writeFileSync(path.join(root, '.sdd', 'active_spec.json'), JSON.stringify({ ...buildInitialState('cupo', 'backend', undefined, null), current_phase: 1 }));
-    const proc = Bun.spawnSync(['bun', 'run', 'scripts/sdd/approve.ts'], { env: { ...process.env, ODD_STATE_ROOT: root }, stdin: new TextEncoder().encode('apruebo\n') });
+    const proc = Bun.spawnSync(['bun', 'run', 'scripts/sdd/approve.ts'], { env: { ...process.env, ODD_STATE_ROOT: root } });
     fs.rmSync(root, { recursive: true, force: true });
     expect(proc.exitCode).toBe(1);
-    expect(proc.stderr.toString()).toContain('requiere una terminal interactiva');
+    expect(proc.stderr.toString()).toContain('intent.md no es válido');
   });
 });
 

@@ -10,7 +10,7 @@ function main() {
   } catch {
     return;
   }
-  const input = payload.tool_input ?? payload.toolCall?.args ?? {};
+  const input = payload.tool_input ?? payload.args ?? payload.toolCall?.args ?? {};
   const file = input.file_path ?? input.path ?? input.notebook_path ?? input.Path;
   const target = file
     ? relativeToProject(file, payload.cwd)
